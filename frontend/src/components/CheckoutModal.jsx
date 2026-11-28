@@ -306,9 +306,9 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
 
                     {/* Total summary */}
                     <div style={{ backgroundColor: '#1e293b', borderRadius: '0.75rem', padding: '1.25rem', marginBottom: '1.5rem', textAlign: 'center' }}>
-                        <p style={{ color: '#94a3b8', fontSize: '0.875rem', marginBottom: '0.25rem' }}>Total a Cobrar</p>
+                        <p style={{ color: '#bcc6d4ff', fontSize: '0.875rem', marginBottom: '0.25rem' }}>Total a Cobrar</p>
                         <p style={{ color: 'white', fontSize: '2rem', fontWeight: 700 }}>$ {totalUsd.toFixed(2)}</p>
-                        <p style={{ color: '#94a3b8', fontSize: '1.25rem' }}>Bs. {formatBs(totalBs)}</p>
+                        <p style={{ color: '#bcc6d4ff', fontSize: '1.25rem' }}>Bs. {formatBs(totalBs)}</p>
                     </div>
 
                     {/* Payment method selector */}

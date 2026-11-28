@@ -103,7 +103,13 @@ const LicenseGate = ({ children }) => {
                         margin: '0 auto 1rem',
                         boxShadow: '0 10px 25px rgba(37, 99, 235, 0.3)',
                     }}>
-                        <Lock size={28} color="#fff" />
+                        
+                            <img
+                                src="/icons/icon-192.png"
+                                alt="Vectra POS"
+                                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', borderRadius:'10px' }}
+                            />
+                        
                     </div>
                     <h1 style={{ fontSize: '1.375rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
                         Vectra POS

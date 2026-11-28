@@ -137,7 +137,6 @@ const Customization = () => {
         }}>
             {/* Header */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <Palette size={26} color="#2563eb" />
                 <div>
                     <h1 className="page-title" style={{ fontSize: isMobile ? '1.3rem' : '1.5rem', margin: 0 }}>
                         Personalización POS
