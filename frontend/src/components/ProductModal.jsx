@@ -23,6 +23,10 @@ const ProductModal = ({ isOpen, onClose, product, onSave }) => {
 
     const fileInputRef = useRef(null);
     const [dragActive, setDragActive] = useState(false);
+    // Ref para detectar si el mousedown empezó dentro del panel del modal.
+    // Si es así, aunque el mouseup caiga sobre el overlay (p.ej. al arrastrar
+    // texto de derecha a izquierda), NO se cierra el modal.
+    const mouseDownInsidePanel = useRef(false);
 
     useEffect(() => {
         if (product) {
@@ -228,7 +232,17 @@ const ProductModal = ({ isOpen, onClose, product, onSave }) => {
 
     return (
         <div
-            onClick={onClose}
+            onMouseDown={(e) => {
+                // Si el mousedown ocurre directamente en el overlay (no burbujó
+                // desde el panel interior), marcamos que el drag comenzó fuera.
+                mouseDownInsidePanel.current = false;
+            }}
+            onMouseUp={(e) => {
+                // Solo cerrar si el click completo (down + up) ocurrió en el overlay.
+                if (!mouseDownInsidePanel.current) {
+                    onClose();
+                }
+            }}
             style={{
                 position: 'fixed',
                 inset: 0,
@@ -242,6 +256,11 @@ const ProductModal = ({ isOpen, onClose, product, onSave }) => {
             }}
         >
             <div
+                onMouseDown={(e) => {
+                    // El drag empezó dentro del panel → nunca cerrar por mouseup en overlay.
+                    mouseDownInsidePanel.current = true;
+                    e.stopPropagation();
+                }}
                 onClick={(e) => e.stopPropagation()}
                 style={{
                     backgroundColor: 'white',
