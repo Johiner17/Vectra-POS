@@ -38,6 +38,28 @@ button, a {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* ─── Prevenir auto-zoom de iOS Safari al enfocar inputs ───
+   Safari hace zoom automático cuando un input tiene font-size < 16px.
+   Forzar 16px en inputs evita el desplazamiento lateral indeseado.
+   El aspecto visual de los campos no cambia porque el tamaño se
+   controla con `transform: scale()` o con los estilos inline de
+   cada componente; aquí solo garantizamos el mínimo de iOS.      ─── */
+@media screen and (-webkit-min-device-pixel-ratio: 0) {
+  input[type="text"],
+  input[type="number"],
+  input[type="email"],
+  input[type="password"],
+  input[type="search"],
+  input[type="tel"],
+  input[type="url"],
+  input[type="date"],
+  input[type="time"],
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
 button {
   border: none;
 }
