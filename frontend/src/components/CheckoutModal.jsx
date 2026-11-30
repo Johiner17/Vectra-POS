@@ -1,15 +1,37 @@
 import React, { useState, useEffect } from 'react';
-import { X, DollarSign, CreditCard, Banknote, Check, Plus, Trash2, Layers, ArrowDown } from 'lucide-react';
+import { X, DollarSign, CreditCard, Banknote, Smartphone, Check, Plus, Trash2, Shuffle, ArrowDown } from 'lucide-react';
+
+/** Icono del logo de Binance (diamante / rombo) en estilo outline coherente con lucide-react */
+const BinanceIcon = ({ size = 16, color = 'currentColor' }) => (
+    <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={color}
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+    >
+        {/* Rombo central grande */}
+        <path d="M12 2 L22 12 L12 22 L2 12 Z" />
+        {/* Cruz interior que forma la "B" de Binance */}
+        <path d="M12 7 L15 10 L12 13 L9 10 Z" />
+        <path d="M7 12 L10 9 L10 15 L7 12 Z" />
+        <path d="M17 12 L14 9 L14 15 L17 12 Z" />
+        <path d="M12 17 L15 14 L12 11 L9 14 Z" />
+    </svg>
+);
 import toast from 'react-hot-toast';
 import { saleRepository } from '../services/saleRepository';
 import { formatBs } from '../utils/formatters';
 
 const PAYMENT_METHODS = [
-    { id: 'punto_venta', label: 'Punto de Venta', moneda: 'BS', icon: CreditCard, color: '#2563eb' },
-    { id: 'transferencia_bs', label: 'Pago Móvil', moneda: 'BS', icon: CreditCard, color: '#db2777' },
-    { id: 'efectivo_bs', label: 'Efectivo Bs.', moneda: 'BS', icon: Banknote, color: '#ca8a04' },
-    { id: 'efectivo_usd', label: 'Efectivo USD', moneda: 'USD', icon: DollarSign, color: '#16a34a' },
-    { id: 'transferencia_usd', label: 'Binance USDT', moneda: 'USD', icon: CreditCard, color: '#7c3aed' },
+    { id: 'punto_venta',      label: 'Punto de Venta', moneda: 'BS',  icon: CreditCard,  color: '#2563eb' },
+    { id: 'transferencia_bs', label: 'Pago Móvil',     moneda: 'BS',  icon: Smartphone,  color: '#db2777' },
+    { id: 'efectivo_bs',      label: 'Efectivo Bs.',   moneda: 'BS',  icon: Banknote,    color: '#ca8a04' },
+    { id: 'efectivo_usd',     label: 'Efectivo USD',   moneda: 'USD', icon: DollarSign,  color: '#16a34a' },
+    { id: 'transferencia_usd',label: 'Binance USDT',   moneda: 'USD', icon: BinanceIcon, color: '#7c3aed' },
 ];
 
 // Methods available inside "Mixto" (same list, reused for each partial payment)
@@ -344,7 +366,7 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                                     transition: 'all 0.15s'
                                 }}
                             >
-                                <Layers size={16} color="#f59e0b" />
+                                <Shuffle size={16} color="#f59e0b" />
                                 <span style={{ fontSize: '0.8rem', fontWeight: 600, color: isMixto ? '#f59e0b' : '#374151' }}>
                                     Pago Mixto
                                 </span>
