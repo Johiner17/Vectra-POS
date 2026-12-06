@@ -163,7 +163,105 @@ const POS = () => {
         try {
             const autoRes = await backupService.runAutoBackupIfDue();
             if (autoRes?.downloaded) {
-                toast.success('💾 Copia de seguridad diaria descargada automáticamente (.json)');
+                if (autoRes.folderMissing) {
+                    toast(`No se encontró "${autoRes.missingFolderName}". Copia descargada normalmente; reconfigura tu carpeta en Ajustes.`, {
+                        icon: '⚠️',
+                        duration: 6000,
+                    });
+                } else if (autoRes.method === 'directory') {
+                    toast.success(`💾 Copia guardada en ${autoRes.folderName} / ${autoRes.monthFolder}`);
+                } else if (autoRes.directoryNotConfigured) {
+                    toast((t) => (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                            <span style={{ fontSize: '0.84rem', fontWeight: 600, color: '#0f172a' }}>
+                                💾 Copia diaria descargada. ¿Quieres guardarla automáticamente en una carpeta por mes?
+                            </span>
+                            <div style={{ display: 'flex', gap: '0.5rem' }}>
+                                <button
+                                    type="button"
+                                    onClick={async () => {
+                                        toast.dismiss(t.id);
+                                        try {
+                                            const picked = await backupService.selectBackupDirectory();
+                                            if (!picked?.cancelled) {
+                                                const retry = await backupService.exportBackup();
+                                                if (retry?.method === 'directory') {
+                                                    toast.success(`💾 Guardado en ${retry.folderName} / ${retry.monthFolder}`);
+                                                }
+                                            }
+                                        } catch (err) {
+                                            toast.error(err.message || 'No se pudo configurar la carpeta');
+                                        }
+                                    }}
+                                    style={{
+                                        padding: '0.32rem 0.65rem',
+                                        borderRadius: '0.45rem',
+                                        border: 'none',
+                                        backgroundColor: '#2563eb',
+                                        color: 'white',
+                                        fontSize: '0.76rem',
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    Elegir carpeta ahora
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => toast.dismiss(t.id)}
+                                    style={{
+                                        padding: '0.32rem 0.55rem',
+                                        borderRadius: '0.45rem',
+                                        border: '1px solid #cbd5e1',
+                                        backgroundColor: 'white',
+                                        color: '#475569',
+                                        fontSize: '0.76rem',
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    Luego
+                                </button>
+                            </div>
+                        </div>
+                    ), { duration: 9000 });
+                } else {
+                    toast.success('💾 Copia de seguridad diaria descargada automáticamente (.json)');
+                }
+            } else if (autoRes?.needsPermission) {
+                toast((t) => (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '0.83rem', color: '#0f172a' }}>
+                            Confirma para guardar la copia de hoy en <strong>{autoRes.folderName}</strong>.
+                        </span>
+                        <button
+                            type="button"
+                            onClick={async () => {
+                                toast.dismiss(t.id);
+                                try {
+                                    const retry = await backupService.exportBackup();
+                                    if (retry?.method === 'directory') {
+                                        toast.success(`💾 Copia guardada en ${retry.folderName} / ${retry.monthFolder}`);
+                                    }
+                                } catch (err) {
+                                    toast.error(err.message || 'No se pudo guardar en la carpeta');
+                                }
+                            }}
+                            style={{
+                                padding: '0.35rem 0.7rem',
+                                borderRadius: '0.45rem',
+                                border: 'none',
+                                backgroundColor: '#2563eb',
+                                color: 'white',
+                                fontSize: '0.78rem',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                            }}
+                        >
+                            Okay, guardar
+                        </button>
+                    </div>
+                ), { duration: 10000 });
             }
         } catch {
             // Nunca bloquear la venta si falla la descarga automática

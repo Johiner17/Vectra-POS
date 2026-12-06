@@ -2,6 +2,7 @@ import { db } from './db.js';
 
 const LAST_BACKUP_KEY = 'last_backup_at';
 const AUTO_BACKUP_KEY = 'auto_backup_enabled';
+const BACKUP_DIR_HANDLE_KEY = 'backup_directory_handle';
 const CUSTOMIZATION_KEYS = [
     'pos_product_icon',
     'pos_product_bg',
@@ -10,11 +11,102 @@ const CUSTOMIZATION_KEYS = [
     'pos_product_image',
 ];
 
+const MONTH_NAMES_ES = [
+    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+];
+
 function getTodayStamp(date = new Date()) {
     const y = date.getFullYear();
     const m = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
     return `${y}-${m}-${day}`;
+}
+
+/**
+ * Devuelve el nombre de la subcarpeta mensual ordenada cronológicamente,
+ * por ejemplo: "2026-12 - Diciembre".
+ */
+function getMonthFolderName(date = new Date()) {
+    const y = date.getFullYear();
+    const monthIndex = date.getMonth();
+    const m = String(monthIndex + 1).padStart(2, '0');
+    return `${y}-${m} - ${MONTH_NAMES_ES[monthIndex]}`;
+}
+
+function triggerBrowserDownload(blob, fileName) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+}
+
+async function getSavedDirectoryHandle() {
+    try {
+        const row = await db.localHandles.get(BACKUP_DIR_HANDLE_KEY);
+        return row?.handle || null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Verifica y (si corresponde) solicita permiso de escritura sobre la carpeta configurada.
+ * Se ejecuta antes de leer todas las tablas para preservar el gesto de usuario (user activation).
+ */
+async function prepareDirectoryAccess({ allowPrompt = true } = {}) {
+    if (typeof window === 'undefined' || typeof window.showDirectoryPicker !== 'function') {
+        return { configured: false, granted: false, unsupported: true };
+    }
+
+    const handle = await getSavedDirectoryHandle();
+    if (!handle) {
+        return { configured: false, granted: false };
+    }
+
+    try {
+        let permission = await handle.queryPermission({ mode: 'readwrite' });
+        if (permission !== 'granted' && allowPrompt) {
+            permission = await handle.requestPermission({ mode: 'readwrite' });
+        }
+
+        if (permission === 'granted') {
+            return { configured: true, granted: true, handle, folderName: handle.name };
+        }
+
+        return {
+            configured: true,
+            granted: false,
+            needsPermission: true,
+            permission,
+            folderName: handle.name,
+        };
+    } catch {
+        return {
+            configured: true,
+            granted: false,
+            needsPermission: true,
+            folderName: handle.name,
+        };
+    }
+}
+
+async function writeToMonthlySubfolder(handle, fileName, content) {
+    const monthFolder = getMonthFolderName();
+    const monthDir = await handle.getDirectoryHandle(monthFolder, { create: true });
+    const fileHandle = await monthDir.getFileHandle(fileName, { create: true });
+    const writable = await fileHandle.createWritable();
+    await writable.write(content);
+    await writable.close();
+    return {
+        folderName: handle.name,
+        monthFolder,
+        fileName,
+    };
 }
 
 async function buildBackupPayload() {
@@ -65,6 +157,14 @@ async function buildBackupPayload() {
 }
 
 export const backupService = {
+    supportsDirectoryPicker() {
+        return typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';
+    },
+
+    getCurrentMonthFolderName() {
+        return getMonthFolderName();
+    },
+
     /**
      * Solicita almacenamiento persistente al navegador si la API está disponible.
      */
@@ -79,13 +179,115 @@ export const backupService = {
         return false;
     },
 
+    async getDirectoryStatus() {
+        const supported = this.supportsDirectoryPicker();
+        const currentMonthFolder = getMonthFolderName();
+        if (!supported) {
+            return {
+                supported: false,
+                configured: false,
+                folderName: null,
+                permission: null,
+                currentMonthFolder,
+            };
+        }
+
+        const handle = await getSavedDirectoryHandle();
+        if (!handle) {
+            return {
+                supported: true,
+                configured: false,
+                folderName: null,
+                permission: null,
+                currentMonthFolder,
+            };
+        }
+
+        let permission = 'prompt';
+        try {
+            permission = await handle.queryPermission({ mode: 'readwrite' });
+        } catch {
+            permission = 'prompt';
+        }
+
+        return {
+            supported: true,
+            configured: true,
+            folderName: handle.name,
+            permission,
+            currentMonthFolder,
+        };
+    },
+
+    /**
+     * Abre el selector de carpeta del sistema operativo (una sola vez en PC) y guarda el handle en IndexedDB.
+     */
+    async selectBackupDirectory() {
+        if (!this.supportsDirectoryPicker()) {
+            throw new Error('Tu navegador no permite fijar una carpeta personalizada. Usa la descarga estándar.');
+        }
+
+        try {
+            const handle = await window.showDirectoryPicker({
+                id: 'vectra-pos-backups',
+                mode: 'readwrite',
+                startIn: 'documents',
+            });
+
+            let permission = await handle.queryPermission({ mode: 'readwrite' });
+            if (permission !== 'granted') {
+                permission = await handle.requestPermission({ mode: 'readwrite' });
+            }
+
+            if (permission !== 'granted') {
+                throw new Error('Se requiere permiso de escritura en la carpeta para guardar copias automáticamente.');
+            }
+
+            await db.localHandles.put({
+                key: BACKUP_DIR_HANDLE_KEY,
+                handle,
+                updated_at: new Date().toISOString(),
+            });
+
+            return {
+                cancelled: false,
+                folderName: handle.name,
+                permission,
+                currentMonthFolder: getMonthFolderName(),
+            };
+        } catch (err) {
+            if (err?.name === 'AbortError') {
+                return { cancelled: true };
+            }
+            throw err;
+        }
+    },
+
+    async requestDirectoryPermission() {
+        const handle = await getSavedDirectoryHandle();
+        if (!handle) {
+            throw new Error('No hay una carpeta configurada.');
+        }
+        const permission = await handle.requestPermission({ mode: 'readwrite' });
+        return {
+            granted: permission === 'granted',
+            permission,
+            folderName: handle.name,
+        };
+    },
+
+    async clearBackupDirectory() {
+        await db.localHandles.delete(BACKUP_DIR_HANDLE_KEY);
+    },
+
     async getStatus() {
-        const [productsCount, salesCount, ratesCount, movementsCount, lastBackupEntry] = await Promise.all([
+        const [productsCount, salesCount, ratesCount, movementsCount, lastBackupEntry, directory] = await Promise.all([
             db.products.count(),
             db.sales.count(),
             db.exchangeRates.count(),
             db.inventoryMovements.count(),
             db.settings.get(LAST_BACKUP_KEY),
+            this.getDirectoryStatus(),
         ]);
 
         let persisted = false;
@@ -101,6 +303,7 @@ export const backupService = {
             lastBackupAt: lastBackupEntry?.valor || null,
             persisted,
             autoBackupEnabled: await this.isAutoBackupEnabled(),
+            directory,
             counts: {
                 products: productsCount,
                 sales: salesCount,
@@ -159,10 +362,67 @@ export const backupService = {
     },
 
     /**
-     * Exporta toda la base IndexedDB + personalización visual a un archivo JSON descargable.
+     * Exporta toda la base IndexedDB + personalización visual.
+     * Si hay una carpeta configurada en el dispositivo (PC), guarda allí dentro de una subcarpeta mensual.
+     * De lo contrario (móvil o sin carpeta configurada), descarga por el navegador.
      */
-    async exportBackup() {
+    async exportBackup({ allowPrompt = true, fallbackWhenPermissionBlocked = false } = {}) {
+        const dirAccess = await prepareDirectoryAccess({ allowPrompt });
         const { payload, now, fileName, counts } = await buildBackupPayload();
+        const jsonString = JSON.stringify(payload, null, 2);
+
+        if (dirAccess.granted && dirAccess.handle) {
+            try {
+                const written = await writeToMonthlySubfolder(dirAccess.handle, fileName, jsonString);
+                await db.settings.put({
+                    clave: LAST_BACKUP_KEY,
+                    valor: now,
+                    updated_at: now,
+                });
+                return {
+                    saved: true,
+                    exportedAt: now,
+                    counts,
+                    method: 'directory',
+                    folderName: written.folderName,
+                    monthFolder: written.monthFolder,
+                    fileName: written.fileName,
+                };
+            } catch (err) {
+                if (err?.name === 'NotFoundError') {
+                    // La carpeta elegida fue movida o eliminada en Windows; respaldar vía descarga estándar
+                    const blob = new Blob([jsonString], { type: 'application/json' });
+                    triggerBrowserDownload(blob, fileName);
+                    await db.settings.put({
+                        clave: LAST_BACKUP_KEY,
+                        valor: now,
+                        updated_at: now,
+                    });
+                    return {
+                        saved: true,
+                        exportedAt: now,
+                        counts,
+                        method: 'download',
+                        folderMissing: true,
+                        missingFolderName: dirAccess.folderName,
+                        fileName,
+                    };
+                }
+                throw err;
+            }
+        }
+
+        if (dirAccess.configured && dirAccess.needsPermission && !fallbackWhenPermissionBlocked) {
+            return {
+                saved: false,
+                needsPermission: true,
+                folderName: dirAccess.folderName,
+                counts,
+            };
+        }
+
+        const blob = new Blob([jsonString], { type: 'application/json' });
+        triggerBrowserDownload(blob, fileName);
 
         await db.settings.put({
             clave: LAST_BACKUP_KEY,
@@ -170,19 +430,13 @@ export const backupService = {
             updated_at: now,
         });
 
-        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = fileName;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
-
         return {
+            saved: true,
             exportedAt: now,
             counts,
+            method: 'download',
+            fileName,
+            directoryNotConfigured: this.supportsDirectoryPicker() && !dirAccess.configured,
         };
     },
 
@@ -228,7 +482,7 @@ export const backupService = {
 
     /**
      * Si el respaldo automático diario está activo y hoy aún no se ha descargado copia,
-     * dispara la descarga automáticamente (pensado para llamarse tras una acción del usuario).
+     * guarda la copia en la carpeta configurada (por mes) o la descarga automáticamente.
      */
     async runAutoBackupIfDue() {
         const enabled = await this.isAutoBackupEnabled();
@@ -237,8 +491,58 @@ export const backupService = {
         const { needed } = await this.needsDailyBackup();
         if (!needed) return { downloaded: false, reason: 'already_backed_up_today' };
 
-        const res = await this.exportBackup();
+        const res = await this.exportBackup({
+            allowPrompt: true,
+            fallbackWhenPermissionBlocked: false,
+        });
+
+        if (res.needsPermission) {
+            return {
+                downloaded: false,
+                needsPermission: true,
+                folderName: res.folderName,
+            };
+        }
+
         return { downloaded: true, ...res };
+    },
+
+    /**
+     * Si hay carpeta configurada y el navegador soporta showOpenFilePicker, abre la búsqueda
+     * directamente dentro de la carpeta de respaldos. Devuelve null si debe usarse <input type="file">.
+     */
+    async pickBackupFileFromDirectory() {
+        if (typeof window === 'undefined' || typeof window.showOpenFilePicker !== 'function') {
+            return { supported: false };
+        }
+
+        const handle = await getSavedDirectoryHandle();
+        if (!handle) {
+            return { supported: false };
+        }
+
+        try {
+            const [fileHandle] = await window.showOpenFilePicker({
+                startIn: handle,
+                multiple: false,
+                types: [
+                    {
+                        description: 'Copia de seguridad Vectra POS',
+                        accept: {
+                            'application/json': ['.json'],
+                            'text/plain': ['.txt'],
+                        },
+                    },
+                ],
+            });
+            const file = await fileHandle.getFile();
+            return { supported: true, file };
+        } catch (err) {
+            if (err?.name === 'AbortError') {
+                return { supported: true, cancelled: true };
+            }
+            return { supported: false };
+        }
     },
 
     /**
@@ -317,8 +621,10 @@ export const backupService = {
 
     /**
      * Exporta el historial de ventas en formato CSV compatible con Excel / Google Sheets.
+     * Si hay carpeta configurada en PC, lo guarda también dentro de la subcarpeta del mes actual.
      */
     async exportSalesCsv() {
+        const dirAccess = await prepareDirectoryAccess({ allowPrompt: true });
         const [sales, items] = await Promise.all([db.sales.toArray(), db.saleItems.toArray()]);
         if (sales.length === 0) {
             throw new Error('No hay ventas registradas para exportar.');
@@ -347,19 +653,32 @@ export const backupService = {
             ]);
 
         const csvContent = '\uFEFF' + [headers, ...rows].map((r) => r.map(escapeCsv).join(',')).join('\n');
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `vectra-pos-ventas-${getTodayStamp()}.csv`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
+        const fileName = `vectra-pos-ventas-${getTodayStamp()}.csv`;
 
-        return sales.length;
+        if (dirAccess.granted && dirAccess.handle) {
+            try {
+                const written = await writeToMonthlySubfolder(dirAccess.handle, fileName, csvContent);
+                return {
+                    count: sales.length,
+                    method: 'directory',
+                    folderName: written.folderName,
+                    monthFolder: written.monthFolder,
+                    fileName: written.fileName,
+                };
+            } catch (err) {
+                if (err?.name !== 'NotFoundError') throw err;
+            }
+        }
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        triggerBrowserDownload(blob, fileName);
+
+        return {
+            count: sales.length,
+            method: 'download',
+            fileName,
+        };
     },
 };
 
 export default backupService;
-

@@ -2,7 +2,8 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import toast from 'react-hot-toast';
 import {
     Save, Building2, Receipt, Database, Download, Upload, Share2,
-    FileSpreadsheet, Loader2, ChevronDown, ChevronRight, ShieldCheck, AlertTriangle
+    FileSpreadsheet, Loader2, ChevronDown, ChevronRight, ShieldCheck, AlertTriangle,
+    FolderOpen, FolderCheck, FolderX
 } from 'lucide-react';
 import { settingsRepository } from '../services/settingsRepository';
 import { backupService } from '../services/backupService';
@@ -161,12 +162,89 @@ const Settings = () => {
             const res = await backupService.exportBackup();
             const status = await backupService.getStatus();
             setBackupStatus(status);
-            toast.success(`Respaldo descargado (${res.counts.products} productos, ${res.counts.sales} ventas)`);
+            if (res?.needsPermission) {
+                toast(`Permiso pendiente para la carpeta "${res.folderName}". Acepta el permiso del navegador para guardar allí.`, {
+                    icon: '📂',
+                    duration: 5000,
+                });
+                return;
+            }
+            if (res?.folderMissing) {
+                toast(`No se encontró "${res.missingFolderName}". Se descargó en Descargas; vuelve a seleccionar tu carpeta.`, {
+                    icon: '⚠️',
+                    duration: 6000,
+                });
+                return;
+            }
+            if (res?.method === 'directory') {
+                toast.success(`Respaldo guardado en ${res.folderName} / ${res.monthFolder}`);
+            } else {
+                toast.success(`Respaldo descargado (${res.counts.products} productos, ${res.counts.sales} ventas)`);
+            }
         } catch (error) {
             toast.error(error.message || 'No se pudo generar el respaldo');
         } finally {
             setBusyBackup(false);
         }
+    };
+
+    const handleSelectBackupFolder = async () => {
+        setBusyBackup(true);
+        try {
+            const res = await backupService.selectBackupDirectory();
+            if (res?.cancelled) return;
+            const status = await backupService.getStatus();
+            setBackupStatus(status);
+            toast.success(`Carpeta configurada: ${res.folderName} (organizada por mes, ej. ${res.currentMonthFolder})`);
+        } catch (error) {
+            toast.error(error.message || 'No se pudo seleccionar la carpeta');
+        } finally {
+            setBusyBackup(false);
+        }
+    };
+
+    const handleGrantFolderPermission = async () => {
+        setBusyBackup(true);
+        try {
+            const res = await backupService.requestDirectoryPermission();
+            const status = await backupService.getStatus();
+            setBackupStatus(status);
+            if (res.granted) {
+                toast.success(`Acceso confirmado para "${res.folderName}"`);
+            } else {
+                toast('Debes pulsar "Permitir" para guardar copias directo en la carpeta.', { icon: 'ℹ️' });
+            }
+        } catch (error) {
+            toast.error(error.message || 'No se pudo activar el permiso');
+        } finally {
+            setBusyBackup(false);
+        }
+    };
+
+    const handleClearBackupFolder = async () => {
+        setBusyBackup(true);
+        try {
+            await backupService.clearBackupDirectory();
+            const status = await backupService.getStatus();
+            setBackupStatus(status);
+            toast.success('Carpeta personalizada desvinculada. Se usará Descargas.');
+        } catch {
+            toast.error('No se pudo quitar la carpeta');
+        } finally {
+            setBusyBackup(false);
+        }
+    };
+
+    const handlePickRestoreFile = async () => {
+        if (backupStatus?.directory?.configured) {
+            const picked = await backupService.pickBackupFileFromDirectory();
+            if (picked?.cancelled) return;
+            if (picked?.supported && picked?.file) {
+                setPendingRestoreFile(picked.file);
+                return;
+            }
+        }
+        fileInputRef.current?.click();
     };
 
     const handleFileSelected = (e) => {
@@ -195,8 +273,14 @@ const Settings = () => {
     const handleExportCsv = async () => {
         setBusyBackup(true);
         try {
-            const count = await backupService.exportSalesCsv();
-            toast.success(`Historial exportado (${count} ventas en CSV)`);
+            const res = await backupService.exportSalesCsv();
+            const status = await backupService.getStatus();
+            setBackupStatus(status);
+            if (res?.method === 'directory') {
+                toast.success(`Historial guardado en ${res.folderName} / ${res.monthFolder} (${res.count} ventas)`);
+            } else {
+                toast.success(`Historial exportado (${res.count} ventas en CSV)`);
+            }
         } catch (error) {
             toast.error(error.message || 'Error exportando ventas');
         } finally {
@@ -470,6 +554,168 @@ const Settings = () => {
                                 </button>
                             </div>
 
+                            {/* Tarjeta: Carpeta de destino organizada por mes */}
+                            <div
+                                style={{
+                                    padding: '0.875rem 1rem',
+                                    borderRadius: '0.875rem',
+                                    backgroundColor: backupStatus?.directory?.configured ? '#eff6ff' : '#f8fafc',
+                                    border: `1px solid ${backupStatus?.directory?.configured ? '#bfdbfe' : '#e2e8f0'}`,
+                                    marginBottom: '1.125rem',
+                                }}
+                            >
+                                {backupStatus?.directory?.supported ? (
+                                    backupStatus.directory.configured ? (
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                                            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
+                                                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.625rem', minWidth: 0, flex: 1 }}>
+                                                    <div style={{
+                                                        width: '34px', height: '34px', borderRadius: '0.625rem',
+                                                        backgroundColor: '#dbeafe', color: '#2563eb',
+                                                        display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                                                    }}>
+                                                        <FolderCheck size={18} />
+                                                    </div>
+                                                    <div style={{ minWidth: 0 }}>
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                                                            <span style={{ fontSize: '0.86rem', fontWeight: 700, color: '#0f172a' }}>
+                                                                Carpeta fija: {backupStatus.directory.folderName}
+                                                            </span>
+                                                            <span style={{
+                                                                fontSize: '0.66rem', fontWeight: 700,
+                                                                padding: '0.12rem 0.45rem', borderRadius: '999px',
+                                                                backgroundColor: backupStatus.directory.permission === 'granted' ? '#dcfce7' : '#fef3c7',
+                                                                color: backupStatus.directory.permission === 'granted' ? '#15803d' : '#b45309',
+                                                            }}>
+                                                                {backupStatus.directory.permission === 'granted' ? 'Activa' : 'Confirmar "Permitir"'}
+                                                            </span>
+                                                        </div>
+                                                        <p style={{ margin: '0.2rem 0 0', fontSize: '0.74rem', color: '#475569', lineHeight: 1.4 }}>
+                                                            Organizado por mes en: <code style={{ fontSize: '0.72rem', backgroundColor: 'rgba(255,255,255,0.8)', padding: '0.1rem 0.35rem', borderRadius: '0.3rem', color: '#1e293b' }}>{backupStatus.directory.folderName}/{backupStatus.directory.currentMonthFolder}/</code>
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                                                    {backupStatus.directory.permission !== 'granted' && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={handleGrantFolderPermission}
+                                                            disabled={busyBackup}
+                                                            style={{
+                                                                padding: '0.4rem 0.7rem',
+                                                                borderRadius: '0.5rem',
+                                                                border: 'none',
+                                                                backgroundColor: '#2563eb',
+                                                                color: 'white',
+                                                                fontSize: '0.75rem',
+                                                                fontWeight: 700,
+                                                                cursor: busyBackup ? 'not-allowed' : 'pointer',
+                                                            }}
+                                                        >
+                                                            Activar permiso
+                                                        </button>
+                                                    )}
+                                                    <button
+                                                        type="button"
+                                                        onClick={handleSelectBackupFolder}
+                                                        disabled={busyBackup}
+                                                        style={{
+                                                            padding: '0.4rem 0.7rem',
+                                                            borderRadius: '0.5rem',
+                                                            border: '1px solid #bfdbfe',
+                                                            backgroundColor: 'white',
+                                                            color: '#1d4ed8',
+                                                            fontSize: '0.75rem',
+                                                            fontWeight: 600,
+                                                            cursor: busyBackup ? 'not-allowed' : 'pointer',
+                                                        }}
+                                                    >
+                                                        Cambiar
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={handleClearBackupFolder}
+                                                        disabled={busyBackup}
+                                                        title="Volver a guardar en Descargas"
+                                                        style={{
+                                                            padding: '0.4rem 0.55rem',
+                                                            borderRadius: '0.5rem',
+                                                            border: '1px solid #e2e8f0',
+                                                            backgroundColor: 'white',
+                                                            color: '#64748b',
+                                                            fontSize: '0.75rem',
+                                                            fontWeight: 600,
+                                                            display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
+                                                            cursor: busyBackup ? 'not-allowed' : 'pointer',
+                                                        }}
+                                                    >
+                                                        <FolderX size={13} /> Quitar
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.85rem', flexWrap: 'wrap' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', minWidth: 0, flex: 1 }}>
+                                                <div style={{
+                                                    width: '34px', height: '34px', borderRadius: '0.625rem',
+                                                    backgroundColor: '#e2e8f0', color: '#475569',
+                                                    display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                                                }}>
+                                                    <FolderOpen size={18} />
+                                                </div>
+                                                <div style={{ minWidth: 0 }}>
+                                                    <span style={{ display: 'block', fontSize: '0.86rem', fontWeight: 700, color: '#0f172a' }}>
+                                                        Carpeta de respaldos en PC (por mes)
+                                                    </span>
+                                                    <span style={{ display: 'block', fontSize: '0.74rem', color: '#64748b', marginTop: '0.15rem', lineHeight: 1.35 }}>
+                                                        Elige una carpeta en Windows para guardar automáticamente sin ventana "Guardar como" y organizada en carpetas por mes.
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={handleSelectBackupFolder}
+                                                disabled={busyBackup}
+                                                style={{
+                                                    padding: '0.5rem 0.85rem',
+                                                    borderRadius: '0.55rem',
+                                                    border: 'none',
+                                                    backgroundColor: '#1e293b',
+                                                    color: 'white',
+                                                    fontSize: '0.78rem',
+                                                    fontWeight: 700,
+                                                    cursor: busyBackup ? 'not-allowed' : 'pointer',
+                                                    display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
+                                                    flexShrink: 0,
+                                                }}
+                                            >
+                                                <FolderOpen size={14} /> Elegir carpeta
+                                            </button>
+                                        </div>
+                                    )
+                                ) : (
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
+                                        <div style={{
+                                            width: '32px', height: '32px', borderRadius: '0.625rem',
+                                            backgroundColor: '#e2e8f0', color: '#475569',
+                                            display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                                        }}>
+                                            <FolderOpen size={16} />
+                                        </div>
+                                        <div style={{ minWidth: 0 }}>
+                                            <span style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#0f172a' }}>
+                                                Destino en este dispositivo: Descargas
+                                            </span>
+                                            <span style={{ display: 'block', fontSize: '0.72rem', color: '#64748b', marginTop: '0.1rem', lineHeight: 1.35 }}>
+                                                En teléfono se guarda directo en Descargas. En PC (Chrome/Edge) puedes elegir una carpeta organizada por mes.
+                                            </span>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
                             {/* Subencabezado Acciones de Datos */}
                             <div style={{ marginBottom: '0.625rem' }}>
                                 <span style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.06em', color: '#64748b', textTransform: 'uppercase' }}>
@@ -515,8 +761,14 @@ const Settings = () => {
                                         </span>
                                     </div>
                                     <div>
-                                        <div style={{ fontSize: '0.88rem', fontWeight: 700, lineHeight: 1.2 }}>Descargar Copia</div>
-                                        <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.82)', marginTop: '0.2rem' }}>Archivo local .json</div>
+                                        <div style={{ fontSize: '0.88rem', fontWeight: 700, lineHeight: 1.2 }}>
+                                            {backupStatus?.directory?.configured ? 'Guardar Copia' : 'Descargar Copia'}
+                                        </div>
+                                        <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.82)', marginTop: '0.2rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                            {backupStatus?.directory?.configured
+                                                ? `${backupStatus.directory.folderName} / mes`
+                                                : 'Archivo local .json'}
+                                        </div>
                                     </div>
                                 </button>
 
@@ -594,7 +846,7 @@ const Settings = () => {
                                 {/* 4. Restaurar Copia (.json) */}
                                 <button
                                     type="button"
-                                    onClick={() => fileInputRef.current?.click()}
+                                    onClick={handlePickRestoreFile}
                                     disabled={busyBackup}
                                     style={{
                                         display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
