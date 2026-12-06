@@ -34,7 +34,7 @@ const navItems = [
 const bottomNavItems = [
     { icon: ShoppingCart,  label: 'POS',        path: '/pos' },
     { icon: Package,       label: 'Inventario', path: '/inventory' },
-    { icon: ClipboardList, label: 'Ventas',     path: '/sales' },
+    { icon: Wallet,        label: 'Flujo Caja', path: '/cash-flow' },
     { icon: BarChart3,     label: 'Reportes',   path: '/reports' },
 ];
 
