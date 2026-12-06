@@ -16,8 +16,9 @@ import { currencyRepository } from '../services/currencyRepository';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { formatBs } from '../utils/formatters';
 
-const EXPENSE_COLOR = '#9f1239'; // Vinotinto sobrio (menos chillón)
-const EXPENSE_SHADOW = 'rgba(159, 18, 57, 0.25)';
+const EXPENSE_COLOR = '#9f1239'; // Mismo tono vinotinto de Ganancia Neta Real
+const EXPENSE_BG = 'linear-gradient(135deg, #9f1239 0%, #9f1239dd 100%)';
+const EXPENSE_SHADOW = 'rgba(159, 18, 57, 0.28)';
 
 const CATEGORY_ICONS = {
     ingredientes: Utensils,
@@ -274,9 +275,9 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
                                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem',
                                 padding: '0.6rem', borderRadius: '0.55rem', cursor: 'pointer',
                                 fontWeight: 700, fontSize: '0.84rem',
-                                backgroundColor: tipo === 'egreso' ? EXPENSE_COLOR : 'transparent',
+                                background: tipo === 'egreso' ? EXPENSE_BG : 'transparent',
                                 color: tipo === 'egreso' ? 'white' : '#475569',
-                                boxShadow: tipo === 'egreso' ? `0 2px 8px ${EXPENSE_SHADOW}` : 'none',
+                                boxShadow: tipo === 'egreso' ? `0 4px 12px ${EXPENSE_SHADOW}` : 'none',
                                 transition: 'all 0.15s',
                             }}
                         >
@@ -615,7 +616,7 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
                             disabled={saving}
                             style={{
                                 flex: 2, padding: '0.75rem', borderRadius: '0.65rem',
-                                backgroundColor: tipo === 'ingreso' ? '#16a34a' : EXPENSE_COLOR,
+                                background: tipo === 'ingreso' ? '#16a34a' : EXPENSE_BG,
                                 color: 'white', fontWeight: 700, fontSize: '0.9rem',
                                 cursor: saving ? 'not-allowed' : 'pointer',
                                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem',

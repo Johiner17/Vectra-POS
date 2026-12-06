@@ -5,6 +5,7 @@ const GRADIENTS = {
     '#16a34a': { bg: 'linear-gradient(135deg, #059669 0%, #047857 100%)', shadow: 'rgba(5, 150, 105, 0.28)' },
     '#7c3aed': { bg: 'linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%)', shadow: 'rgba(124, 58, 237, 0.28)' },
     '#dc2626': { bg: 'linear-gradient(135deg, #e11d48 0%, #be123c 100%)', shadow: 'rgba(225, 29, 72, 0.28)' },
+    '#9f1239': { bg: 'linear-gradient(135deg, #9f1239 0%, #9f1239dd 100%)', shadow: 'rgba(159, 18, 57, 0.28)' },
     '#f59e0b': { bg: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)', shadow: 'rgba(217, 119, 6, 0.28)' },
 };
 

@@ -144,9 +144,9 @@ const CashFlow = () => {
                         style={{
                             display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
                             padding: '0.6rem 0.95rem', borderRadius: '0.65rem',
-                            backgroundColor: '#9f1239', color: 'white',
+                            background: 'linear-gradient(135deg, #9f1239 0%, #9f1239dd 100%)', color: 'white',
                             fontSize: '0.84rem', fontWeight: 700, cursor: 'pointer',
-                            boxShadow: '0 4px 12px rgba(159,18,57,0.22)',
+                            boxShadow: '0 6px 16px -4px rgba(159, 18, 57, 0.28)',
                         }}
                     >
                         <ArrowDownRight size={16} /> Registrar Gasto
@@ -607,7 +607,7 @@ const CashFlow = () => {
                             <button
                                 type="button"
                                 onClick={confirmDelete}
-                                style={{ flex: 1, padding: '0.65rem', borderRadius: '0.55rem', backgroundColor: '#9f1239', color: 'white', fontWeight: 700 }}
+                                style={{ flex: 1, padding: '0.65rem', borderRadius: '0.55rem', background: 'linear-gradient(135deg, #9f1239 0%, #9f1239dd 100%)', color: 'white', fontWeight: 700 }}
                             >
                                 Eliminar
                             </button>
