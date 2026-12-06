@@ -34,9 +34,9 @@ const POS = () => {
     const touchStartPosRef = useRef(null);
     const justEnteredReorderRef = useRef(false);
     const productsRef = useRef([]);
-    const [posConfig, setPosConfig] = useState({ 
-        icon: 'ShoppingCart', 
-        bg: '#eff6ff', 
+    const [posConfig, setPosConfig] = useState({
+        icon: 'ShoppingCart',
+        bg: '#eff6ff',
         iconColor: '#3b82f6',
         useImage: false,
         image: ''
@@ -64,20 +64,20 @@ const POS = () => {
     useEffect(() => {
         fetchProducts('');
         fetchRate();
-        
+
         const savedIcon = localStorage.getItem('pos_product_icon') || 'ShoppingCart';
         const savedBg = localStorage.getItem('pos_product_bg') || '#eff6ff';
         const savedIconColor = localStorage.getItem('pos_product_icon_color') || '#3b82f6';
         const savedUseImage = localStorage.getItem('pos_product_use_image') === 'true';
         const savedImage = localStorage.getItem('pos_product_image') || '';
-        setPosConfig({ 
-            icon: savedIcon, 
-            bg: savedBg, 
+        setPosConfig({
+            icon: savedIcon,
+            bg: savedBg,
             iconColor: savedIconColor,
             useImage: savedUseImage,
             image: savedImage
         });
-        
+
         // Focus en la búsqueda solo en pantallas grandes (no abrir teclado automático en móvil)
         if (window.innerWidth >= 768 && searchRef.current) searchRef.current.focus();
 
@@ -841,11 +841,13 @@ const POS = () => {
                     </div>
                 ) : (
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 0.125rem', gap: '0.5rem' }}>
-                        <span style={{ fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.05em', color: '#64748b', textTransform: 'uppercase' }}>
+                        <span style={{ fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.05em', color: '#64748b', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
                             Catálogo ({products.length} {products.length === 1 ? 'item' : 'items'})
                         </span>
-                        <span style={{ fontSize: '0.74rem', color: '#94a3b8', textAlign: 'right' }}>
-                            {catalogOrderMode === 'auto_top' ? 'Más vendidos primero' : 'Orden personalizado'} · {isMobile ? 'Mantén 3s para ordenar' : 'Clic der. para ordenar'}
+                        <span style={{ fontSize: '0.74rem', color: '#94a3b8', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                            {isMobile
+                                ? 'Mantén 3s para ordenar'
+                                : `${catalogOrderMode === 'auto_top' ? 'Más vendidos primero' : 'Orden personalizado'} · Clic der. para ordenar`}
                         </span>
                     </div>
                 )}
@@ -869,299 +871,299 @@ const POS = () => {
                         const isPressing = Number(pressingProductId) === Number(product.id);
 
                         return (
-                        <div
-                            key={product.id}
-                            data-reorder-id={product.id}
-                            draggable={isReorderMode && !isMobile}
-                            onDragStart={() => {
-                                if (!isReorderMode) return;
-                                setDraggingProductId(product.id);
-                            }}
-                            onDragOver={(e) => {
-                                if (!isReorderMode || draggingProductId === null) return;
-                                e.preventDefault();
-                                if (Number(draggingProductId) !== Number(product.id)) {
-                                    setProducts((prev) => moveProductInList(prev, draggingProductId, product.id));
-                                }
-                            }}
-                            onDragEnd={async () => {
-                                if (!isReorderMode) return;
-                                setDraggingProductId(null);
-                                await persistCurrentOrder(productsRef.current);
-                            }}
-                            onTouchStart={(e) => handleCardTouchStart(e, product)}
-                            onTouchMove={handleCardTouchMove}
-                            onTouchEnd={handleCardTouchEnd}
-                            onTouchCancel={clearLongPressTimers}
-                            onContextMenu={(e) => handleCardContextMenu(e, product)}
-                            onClick={() => {
-                                if (justEnteredReorderRef.current) return;
-                                if (isReorderMode) return;
-                                addToCart(product);
-                            }}
-                            style={{
-                                position: 'relative',
-                                backgroundColor: 'white', borderRadius: '1rem',
-                                padding: '0.75rem',
-                                cursor: isReorderMode ? 'grab' : (!isOutOfStock ? 'pointer' : 'not-allowed'),
-                                border: isDragging
-                                    ? '2px dashed #2563eb'
-                                    : isPressing
-                                        ? '2px solid #f59e0b'
-                                        : isReorderMode
-                                            ? '1.5px solid #93c5fd'
-                                            : qtyInCart > 0
-                                                ? '2px solid #2563eb'
-                                                : '1px solid #e2e8f0',
-                                transition: 'transform 0.15s, border-color 0.15s, box-shadow 0.15s',
-                                transform: isPressing ? 'scale(0.97)' : isDragging ? 'scale(1.02)' : 'scale(1)',
-                                opacity: isDragging ? 0.8 : (!isReorderMode && isOutOfStock) ? 0.5 : 1,
-                                boxShadow: qtyInCart > 0 ? '0 4px 12px rgba(37, 99, 235, 0.12)' : '0 2px 6px rgba(15, 23, 42, 0.04)',
-                                display: 'flex',
-                                flexDirection: 'column',
-                                justifyContent: 'space-between',
-                                userSelect: 'none',
-                                WebkitUserSelect: 'none',
-                                WebkitTouchCallout: 'none',
-                            }}
-                            onMouseEnter={e => { if (!isReorderMode && !isOutOfStock) e.currentTarget.style.borderColor = '#2563eb'; }}
-                            onMouseLeave={e => { if (!isReorderMode) e.currentTarget.style.borderColor = qtyInCart > 0 ? '#2563eb' : '#e2e8f0'; }}
-                        >
-                            {/* Badge de posición y handle de arrastre SOLO en Modo Reordenar */}
-                            {isReorderMode && (
-                                <div
-                                    onTouchStart={(e) => {
-                                        e.stopPropagation();
-                                        setDraggingProductId(product.id);
-                                    }}
-                                    style={{
-                                        position: 'absolute',
-                                        top: '6px',
-                                        left: '6px',
-                                        zIndex: 3,
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        gap: '0.2rem',
-                                        padding: '0.2rem 0.45rem',
-                                        borderRadius: '0.5rem',
-                                        backgroundColor: 'rgba(15, 23, 42, 0.82)',
-                                        color: 'white',
-                                        fontSize: '0.7rem',
-                                        fontWeight: 700,
-                                        touchAction: 'none',
-                                        cursor: 'grab',
-                                    }}
-                                >
-                                    <GripVertical size={12} />
-                                    #{productIndex + 1}
-                                </div>
-                            )}
-
-                            {/* Badge de cantidad en esquina superior derecha */}
-                            {!isReorderMode && qtyInCart > 0 && (
-                                <div style={{
-                                    position: 'absolute',
-                                    top: '-8px',
-                                    right: '-8px',
-                                    minWidth: '24px',
-                                    height: '24px',
-                                    padding: '0 6px',
-                                    borderRadius: '999px',
-                                    backgroundColor: '#2563eb',
-                                    color: 'white',
-                                    fontSize: '0.75rem',
-                                    fontWeight: 800,
+                            <div
+                                key={product.id}
+                                data-reorder-id={product.id}
+                                draggable={isReorderMode && !isMobile}
+                                onDragStart={() => {
+                                    if (!isReorderMode) return;
+                                    setDraggingProductId(product.id);
+                                }}
+                                onDragOver={(e) => {
+                                    if (!isReorderMode || draggingProductId === null) return;
+                                    e.preventDefault();
+                                    if (Number(draggingProductId) !== Number(product.id)) {
+                                        setProducts((prev) => moveProductInList(prev, draggingProductId, product.id));
+                                    }
+                                }}
+                                onDragEnd={async () => {
+                                    if (!isReorderMode) return;
+                                    setDraggingProductId(null);
+                                    await persistCurrentOrder(productsRef.current);
+                                }}
+                                onTouchStart={(e) => handleCardTouchStart(e, product)}
+                                onTouchMove={handleCardTouchMove}
+                                onTouchEnd={handleCardTouchEnd}
+                                onTouchCancel={clearLongPressTimers}
+                                onContextMenu={(e) => handleCardContextMenu(e, product)}
+                                onClick={() => {
+                                    if (justEnteredReorderRef.current) return;
+                                    if (isReorderMode) return;
+                                    addToCart(product);
+                                }}
+                                style={{
+                                    position: 'relative',
+                                    backgroundColor: 'white', borderRadius: '1rem',
+                                    padding: '0.75rem',
+                                    cursor: isReorderMode ? 'grab' : (!isOutOfStock ? 'pointer' : 'not-allowed'),
+                                    border: isDragging
+                                        ? '2px dashed #2563eb'
+                                        : isPressing
+                                            ? '2px solid #f59e0b'
+                                            : isReorderMode
+                                                ? '1.5px solid #93c5fd'
+                                                : qtyInCart > 0
+                                                    ? '2px solid #2563eb'
+                                                    : '1px solid #e2e8f0',
+                                    transition: 'transform 0.15s, border-color 0.15s, box-shadow 0.15s',
+                                    transform: isPressing ? 'scale(0.97)' : isDragging ? 'scale(1.02)' : 'scale(1)',
+                                    opacity: isDragging ? 0.8 : (!isReorderMode && isOutOfStock) ? 0.5 : 1,
+                                    boxShadow: qtyInCart > 0 ? '0 4px 12px rgba(37, 99, 235, 0.12)' : '0 2px 6px rgba(15, 23, 42, 0.04)',
                                     display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    boxShadow: '0 2px 6px rgba(37, 99, 235, 0.4)',
-                                    zIndex: 2,
-                                }}>
-                                    {qtyInCart}
-                                </div>
-                            )}
-
-                            <div>
-                                {/* Ícono / color placeholder u Opcion de Imagen */}
-                                <div
-                                    onTouchStart={(e) => {
-                                        if (isReorderMode) {
+                                    flexDirection: 'column',
+                                    justifyContent: 'space-between',
+                                    userSelect: 'none',
+                                    WebkitUserSelect: 'none',
+                                    WebkitTouchCallout: 'none',
+                                }}
+                                onMouseEnter={e => { if (!isReorderMode && !isOutOfStock) e.currentTarget.style.borderColor = '#2563eb'; }}
+                                onMouseLeave={e => { if (!isReorderMode) e.currentTarget.style.borderColor = qtyInCart > 0 ? '#2563eb' : '#e2e8f0'; }}
+                            >
+                                {/* Badge de posición y handle de arrastre SOLO en Modo Reordenar */}
+                                {isReorderMode && (
+                                    <div
+                                        onTouchStart={(e) => {
                                             e.stopPropagation();
                                             setDraggingProductId(product.id);
-                                        }
-                                    }}
-                                    style={{
-                                        height: '92px', borderRadius: '0.75rem', marginBottom: '0.625rem',
-                                        backgroundColor: isOutOfStock ? '#f1f5f9' : (hasPhoto ? 'transparent' : posConfig.bg),
-                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                        overflow: 'hidden',
-                                        transition: 'all 0.2s ease',
-                                        border: '1px solid #f1f5f9',
-                                        touchAction: isReorderMode ? 'none' : 'auto',
-                                    }}
-                                >
-                                    {product.imagen ? (
-                                        <img 
-                                            src={product.imagen} 
-                                            alt={product.nombre} 
-                                            draggable={false}
-                                            style={{ width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }} 
-                                        />
-                                    ) : isOutOfStock ? (
-                                        <ProductIcon size={26} color="#cbd5e1" />
-                                    ) : posConfig.useImage && posConfig.image ? (
-                                        <img 
-                                            src={posConfig.image} 
-                                            alt={product.nombre} 
-                                            draggable={false}
-                                            style={{ width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }} 
-                                        />
-                                    ) : (
-                                        <div style={{
-                                            width: '44px', height: '44px', borderRadius: '0.75rem',
-                                            backgroundColor: 'white',
-                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                            boxShadow: '0 2px 8px rgba(15, 23, 42, 0.06)'
-                                        }}>
-                                            <ProductIcon size={22} color={posConfig.iconColor} />
-                                        </div>
-                                    )}
-                                </div>
-
-                                <p style={{
-                                    fontSize: '0.875rem', fontWeight: 700, color: '#0f172a',
-                                    marginBottom: '0.3rem', lineHeight: 1.25,
-                                    display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden'
-                                }}>
-                                    {product.nombre}
-                                </p>
-
-                                {/* Precio USD + Bs en la misma línea */}
-                                <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '0.35rem', marginBottom: '0.625rem' }}>
-                                    <span style={{ fontSize: '1rem', fontWeight: 800, color: '#2563eb' }}>
-                                        ${(product.precio_venta_usd_centavos / 100).toFixed(2)}
-                                    </span>
-                                    {tasaBcv > 0 && (
-                                        <span style={{ fontSize: '0.72rem', fontWeight: 600, color: '#16a34a' }}>
-                                            Bs. {formatBs((product.precio_venta_usd_centavos / 100) * tasaBcv)}
-                                        </span>
-                                    )}
-                                </div>
-                            </div>
-
-                            {/* Fila inferior: Stock + Stepper / Botón + */}
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.35rem', paddingTop: '0.25rem' }}>
-                                {product.sin_control_stock ? (
-                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.72rem', fontWeight: 600, color: '#16a34a' }}>
-                                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#16a34a', display: 'inline-block' }} />
-                                        Disponible
-                                    </span>
-                                ) : isLowStock ? (
-                                    <span style={{
-                                        fontSize: '0.7rem', fontWeight: 700,
-                                        padding: '0.15rem 0.45rem', borderRadius: '0.375rem',
-                                        backgroundColor: '#fef3c7', color: '#b45309'
-                                    }}>
-                                        Stock: {product.stock_actual}
-                                    </span>
-                                ) : (
-                                    <span style={{ fontSize: '0.72rem', color: isOutOfStock ? '#ef4444' : '#64748b', fontWeight: 500 }}>
-                                        {isOutOfStock ? 'Agotado' : `Stock: ${product.stock_actual}`}
-                                    </span>
-                                )}
-
-                                {isReorderMode ? (
-                                    <div
-                                        onClick={(e) => e.stopPropagation()}
-                                        style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}
-                                    >
-                                        <button
-                                            type="button"
-                                            disabled={productIndex === 0}
-                                            onClick={() => handleMoveStep(product.id, -1)}
-                                            style={{
-                                                width: '26px', height: '26px', borderRadius: '0.45rem',
-                                                backgroundColor: '#f1f5f9',
-                                                color: productIndex === 0 ? '#cbd5e1' : '#334155',
-                                                border: '1px solid #e2e8f0',
-                                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                cursor: productIndex === 0 ? 'not-allowed' : 'pointer',
-                                            }}
-                                            aria-label="Mover antes"
-                                        >
-                                            <ChevronLeft size={14} />
-                                        </button>
-                                        <button
-                                            type="button"
-                                            disabled={productIndex === products.length - 1}
-                                            onClick={() => handleMoveStep(product.id, 1)}
-                                            style={{
-                                                width: '26px', height: '26px', borderRadius: '0.45rem',
-                                                backgroundColor: '#f1f5f9',
-                                                color: productIndex === products.length - 1 ? '#cbd5e1' : '#334155',
-                                                border: '1px solid #e2e8f0',
-                                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                cursor: productIndex === products.length - 1 ? 'not-allowed' : 'pointer',
-                                            }}
-                                            aria-label="Mover después"
-                                        >
-                                            <ChevronRight size={14} />
-                                        </button>
-                                    </div>
-                                ) : qtyInCart > 0 ? (
-                                    <div
-                                        onClick={e => e.stopPropagation()}
-                                        style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}
-                                    >
-                                        <button
-                                            type="button"
-                                            onClick={() => updateQuantity(product.id, -1)}
-                                            style={{
-                                                width: '24px', height: '24px', borderRadius: '0.4rem',
-                                                backgroundColor: '#f1f5f9', color: '#334155',
-                                                border: '1px solid #e2e8f0',
-                                                display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
-                                            }}
-                                            aria-label="Restar"
-                                        >
-                                            <Minus size={12} />
-                                        </button>
-                                        <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0f172a', minWidth: '16px', textAlign: 'center' }}>
-                                            {qtyInCart}
-                                        </span>
-                                        <button
-                                            type="button"
-                                            onClick={() => updateQuantity(product.id, 1)}
-                                            style={{
-                                                width: '24px', height: '24px', borderRadius: '0.4rem',
-                                                backgroundColor: '#2563eb', color: 'white',
-                                                border: 'none',
-                                                display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
-                                            }}
-                                            aria-label="Sumar"
-                                        >
-                                            <Plus size={12} />
-                                        </button>
-                                    </div>
-                                ) : (
-                                    <button
-                                        type="button"
-                                        onClick={(e) => { e.stopPropagation(); addToCart(product); }}
-                                        disabled={isOutOfStock}
-                                        style={{
-                                            width: '28px', height: '28px', borderRadius: '0.5rem',
-                                            backgroundColor: '#f8fafc', color: isOutOfStock ? '#cbd5e1' : '#475569',
-                                            border: '1px solid #e2e8f0',
-                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                            cursor: isOutOfStock ? 'not-allowed' : 'pointer', flexShrink: 0
                                         }}
-                                        aria-label="Agregar"
+                                        style={{
+                                            position: 'absolute',
+                                            top: '6px',
+                                            left: '6px',
+                                            zIndex: 3,
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: '0.2rem',
+                                            padding: '0.2rem 0.45rem',
+                                            borderRadius: '0.5rem',
+                                            backgroundColor: 'rgba(15, 23, 42, 0.82)',
+                                            color: 'white',
+                                            fontSize: '0.7rem',
+                                            fontWeight: 700,
+                                            touchAction: 'none',
+                                            cursor: 'grab',
+                                        }}
                                     >
-                                        <Plus size={15} />
-                                    </button>
+                                        <GripVertical size={12} />
+                                        #{productIndex + 1}
+                                    </div>
                                 )}
+
+                                {/* Badge de cantidad en esquina superior derecha */}
+                                {!isReorderMode && qtyInCart > 0 && (
+                                    <div style={{
+                                        position: 'absolute',
+                                        top: '-8px',
+                                        right: '-8px',
+                                        minWidth: '24px',
+                                        height: '24px',
+                                        padding: '0 6px',
+                                        borderRadius: '999px',
+                                        backgroundColor: '#2563eb',
+                                        color: 'white',
+                                        fontSize: '0.75rem',
+                                        fontWeight: 800,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        boxShadow: '0 2px 6px rgba(37, 99, 235, 0.4)',
+                                        zIndex: 2,
+                                    }}>
+                                        {qtyInCart}
+                                    </div>
+                                )}
+
+                                <div>
+                                    {/* Ícono / color placeholder u Opcion de Imagen */}
+                                    <div
+                                        onTouchStart={(e) => {
+                                            if (isReorderMode) {
+                                                e.stopPropagation();
+                                                setDraggingProductId(product.id);
+                                            }
+                                        }}
+                                        style={{
+                                            height: '92px', borderRadius: '0.75rem', marginBottom: '0.625rem',
+                                            backgroundColor: isOutOfStock ? '#f1f5f9' : (hasPhoto ? 'transparent' : posConfig.bg),
+                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                            overflow: 'hidden',
+                                            transition: 'all 0.2s ease',
+                                            border: '1px solid #f1f5f9',
+                                            touchAction: isReorderMode ? 'none' : 'auto',
+                                        }}
+                                    >
+                                        {product.imagen ? (
+                                            <img
+                                                src={product.imagen}
+                                                alt={product.nombre}
+                                                draggable={false}
+                                                style={{ width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }}
+                                            />
+                                        ) : isOutOfStock ? (
+                                            <ProductIcon size={26} color="#cbd5e1" />
+                                        ) : posConfig.useImage && posConfig.image ? (
+                                            <img
+                                                src={posConfig.image}
+                                                alt={product.nombre}
+                                                draggable={false}
+                                                style={{ width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }}
+                                            />
+                                        ) : (
+                                            <div style={{
+                                                width: '44px', height: '44px', borderRadius: '0.75rem',
+                                                backgroundColor: 'white',
+                                                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                boxShadow: '0 2px 8px rgba(15, 23, 42, 0.06)'
+                                            }}>
+                                                <ProductIcon size={22} color={posConfig.iconColor} />
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <p style={{
+                                        fontSize: '0.875rem', fontWeight: 700, color: '#0f172a',
+                                        marginBottom: '0.3rem', lineHeight: 1.25,
+                                        display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden'
+                                    }}>
+                                        {product.nombre}
+                                    </p>
+
+                                    {/* Precio USD + Bs en la misma línea */}
+                                    <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '0.35rem', marginBottom: '0.625rem' }}>
+                                        <span style={{ fontSize: '1rem', fontWeight: 800, color: '#2563eb' }}>
+                                            ${(product.precio_venta_usd_centavos / 100).toFixed(2)}
+                                        </span>
+                                        {tasaBcv > 0 && (
+                                            <span style={{ fontSize: '0.72rem', fontWeight: 600, color: '#16a34a' }}>
+                                                Bs. {formatBs((product.precio_venta_usd_centavos / 100) * tasaBcv)}
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* Fila inferior: Stock + Stepper / Botón + */}
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.35rem', paddingTop: '0.25rem' }}>
+                                    {product.sin_control_stock ? (
+                                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.72rem', fontWeight: 600, color: '#16a34a' }}>
+                                            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#16a34a', display: 'inline-block' }} />
+                                            Disponible
+                                        </span>
+                                    ) : isLowStock ? (
+                                        <span style={{
+                                            fontSize: '0.7rem', fontWeight: 700,
+                                            padding: '0.15rem 0.45rem', borderRadius: '0.375rem',
+                                            backgroundColor: '#fef3c7', color: '#b45309'
+                                        }}>
+                                            Stock: {product.stock_actual}
+                                        </span>
+                                    ) : (
+                                        <span style={{ fontSize: '0.72rem', color: isOutOfStock ? '#ef4444' : '#64748b', fontWeight: 500 }}>
+                                            {isOutOfStock ? 'Agotado' : `Stock: ${product.stock_actual}`}
+                                        </span>
+                                    )}
+
+                                    {isReorderMode ? (
+                                        <div
+                                            onClick={(e) => e.stopPropagation()}
+                                            style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}
+                                        >
+                                            <button
+                                                type="button"
+                                                disabled={productIndex === 0}
+                                                onClick={() => handleMoveStep(product.id, -1)}
+                                                style={{
+                                                    width: '26px', height: '26px', borderRadius: '0.45rem',
+                                                    backgroundColor: '#f1f5f9',
+                                                    color: productIndex === 0 ? '#cbd5e1' : '#334155',
+                                                    border: '1px solid #e2e8f0',
+                                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                    cursor: productIndex === 0 ? 'not-allowed' : 'pointer',
+                                                }}
+                                                aria-label="Mover antes"
+                                            >
+                                                <ChevronLeft size={14} />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                disabled={productIndex === products.length - 1}
+                                                onClick={() => handleMoveStep(product.id, 1)}
+                                                style={{
+                                                    width: '26px', height: '26px', borderRadius: '0.45rem',
+                                                    backgroundColor: '#f1f5f9',
+                                                    color: productIndex === products.length - 1 ? '#cbd5e1' : '#334155',
+                                                    border: '1px solid #e2e8f0',
+                                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                    cursor: productIndex === products.length - 1 ? 'not-allowed' : 'pointer',
+                                                }}
+                                                aria-label="Mover después"
+                                            >
+                                                <ChevronRight size={14} />
+                                            </button>
+                                        </div>
+                                    ) : qtyInCart > 0 ? (
+                                        <div
+                                            onClick={e => e.stopPropagation()}
+                                            style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}
+                                        >
+                                            <button
+                                                type="button"
+                                                onClick={() => updateQuantity(product.id, -1)}
+                                                style={{
+                                                    width: '24px', height: '24px', borderRadius: '0.4rem',
+                                                    backgroundColor: '#f1f5f9', color: '#334155',
+                                                    border: '1px solid #e2e8f0',
+                                                    display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
+                                                }}
+                                                aria-label="Restar"
+                                            >
+                                                <Minus size={12} />
+                                            </button>
+                                            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0f172a', minWidth: '16px', textAlign: 'center' }}>
+                                                {qtyInCart}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => updateQuantity(product.id, 1)}
+                                                style={{
+                                                    width: '24px', height: '24px', borderRadius: '0.4rem',
+                                                    backgroundColor: '#2563eb', color: 'white',
+                                                    border: 'none',
+                                                    display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
+                                                }}
+                                                aria-label="Sumar"
+                                            >
+                                                <Plus size={12} />
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            onClick={(e) => { e.stopPropagation(); addToCart(product); }}
+                                            disabled={isOutOfStock}
+                                            style={{
+                                                width: '28px', height: '28px', borderRadius: '0.5rem',
+                                                backgroundColor: '#f8fafc', color: isOutOfStock ? '#cbd5e1' : '#475569',
+                                                border: '1px solid #e2e8f0',
+                                                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                cursor: isOutOfStock ? 'not-allowed' : 'pointer', flexShrink: 0
+                                            }}
+                                            aria-label="Agregar"
+                                        >
+                                            <Plus size={15} />
+                                        </button>
+                                    )}
+                                </div>
                             </div>
-                        </div>
                         );
                     })}
                     {products.length === 0 && !loading && (
