@@ -90,14 +90,15 @@ const Layout = () => {
             height: '100%',
         }}>
             {/* Logo / Nombre */}
-            <div style={{ padding: '1.5rem', borderBottom: '1px solid #334155', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ padding: '1.25rem 1.25rem 1.1rem', borderBottom: '1px solid rgba(148, 163, 184, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div>
-                    <h1 style={{ fontSize: '1.25rem', fontWeight: 'bold', margin: 0 }}>{businessName}</h1>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.5rem' }}>
+                    <h1 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0, letterSpacing: '-0.02em', color: '#f8fafc' }}>{businessName}</h1>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.55rem' }}>
                         <div style={{
                             width: '28px', height: '28px', borderRadius: '50%',
                             background: 'linear-gradient(135deg, #2563eb, #7c3aed)',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center'
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            boxShadow: '0 2px 8px rgba(37, 99, 235, 0.35)'
                         }}>
                             <Store size={14} color="#fff" />
                         </div>
@@ -120,31 +121,37 @@ const Layout = () => {
             </div>
 
             {/* Nav links */}
-            <nav style={{ flex: 1, padding: '1rem', overflowY: 'auto' }}>
-                {navItems.map((item) => (
-                    <Link
-                        key={item.path}
-                        to={item.path}
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            padding: '0.75rem 1rem',
-                            marginBottom: '0.25rem',
-                            borderRadius: '0.5rem',
-                            color: location.pathname === item.path ? 'white' : '#94a3b8',
-                            backgroundColor: location.pathname === item.path ? '#2563eb' : 'transparent',
-                            transition: 'all 0.2s',
-                            fontSize: '0.875rem',
-                            WebkitTapHighlightColor: 'transparent',
-                        }}
-                    >
-                        <item.icon size={20} style={{ marginRight: '0.75rem', flexShrink: 0 }} />
-                        {item.label}
-                    </Link>
-                ))}
+            <nav className="sidebar-nav" style={{ flex: 1, padding: '0.85rem 0.75rem', overflowY: 'auto' }}>
+                {navItems.map((item) => {
+                    const isActive = location.pathname === item.path;
+                    return (
+                        <Link
+                            key={item.path}
+                            to={item.path}
+                            className={isActive ? 'sidebar-link-active' : 'sidebar-link'}
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                padding: '0.62rem 0.9rem',
+                                marginBottom: '0.2rem',
+                                borderRadius: '0.6rem',
+                                color: isActive ? 'white' : '#94a3b8',
+                                backgroundColor: isActive ? '#2563eb' : 'transparent',
+                                boxShadow: isActive ? '0 4px 12px rgba(37, 99, 235, 0.28)' : 'none',
+                                fontWeight: isActive ? 600 : 500,
+                                transition: 'all 0.15s ease',
+                                fontSize: '0.865rem',
+                                WebkitTapHighlightColor: 'transparent',
+                            }}
+                        >
+                            <item.icon size={18} style={{ marginRight: '0.75rem', flexShrink: 0 }} />
+                            {item.label}
+                        </Link>
+                    );
+                })}
             </nav>
 
-            <div style={{ padding: '1rem', borderTop: '1px solid #334155', fontSize: '0.75rem', color: '#94a3b8' }}>
+            <div style={{ padding: '0.9rem 1.25rem', borderTop: '1px solid rgba(148, 163, 184, 0.12)', fontSize: '0.74rem', color: '#64748b' }}>
                 Datos guardados en este dispositivo
             </div>
         </aside>

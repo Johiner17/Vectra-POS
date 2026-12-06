@@ -132,3 +132,40 @@ button {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
+
+/* Scrollbar sutil y acorde al tema oscuro del sidebar */
+.sidebar-nav {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.22) transparent;
+}
+
+.sidebar-nav::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sidebar-nav::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.2);
+  border-radius: 999px;
+}
+
+.sidebar-nav:hover::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.4);
+}
+
+.sidebar-nav::-webkit-scrollbar-button {
+  display: none;
+}
+
+.sidebar-link:hover {
+  background-color: rgba(255, 255, 255, 0.06) !important;
+  color: #f8fafc !important;
+}
+
+.sidebar-link-active:hover {
+  background-color: #2563eb !important;
+  color: white !important;
+}
