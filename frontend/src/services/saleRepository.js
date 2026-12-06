@@ -365,15 +365,24 @@ export const saleRepository = {
     async getSales({ fechaInicio = '', fechaFin = '', search = '' } = {}) {
         await ensureSeededFromBackend();
 
-        const [allSales, allItems] = await Promise.all([
+        const [allSales, allItems, allPayments] = await Promise.all([
             db.sales.toArray(),
             db.saleItems.toArray(),
+            db.payments.toArray(),
         ]);
 
         const itemsCountBySale = new Map();
         for (const item of allItems) {
             const key = Number(item.venta_id);
             itemsCountBySale.set(key, (itemsCountBySale.get(key) || 0) + Number(item.cantidad || 0));
+        }
+
+        const paymentsBySale = new Map();
+        for (const pay of allPayments) {
+            const key = Number(pay.venta_id);
+            const list = paymentsBySale.get(key) || [];
+            list.push(pay.tipo_pago);
+            paymentsBySale.set(key, list);
         }
 
         const q = String(search || '').trim().toLowerCase();
@@ -394,6 +403,7 @@ export const saleRepository = {
             .map((sale) => ({
                 ...sale,
                 items_count: itemsCountBySale.get(Number(sale.id)) || 0,
+                payment_methods: paymentsBySale.get(Number(sale.id)) || [],
             }));
     },
 

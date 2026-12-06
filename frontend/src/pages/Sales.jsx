@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Search, Eye, X, ChevronLeft, ChevronRight, DollarSign, ShoppingBag, RotateCcw } from 'lucide-react';
+import { Search, Eye, X, ChevronLeft, ChevronRight, ShoppingBag, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { saleRepository } from '../services/saleRepository';
 import { formatBs, formatPaymentLabel } from '../utils/formatters';
@@ -26,7 +26,8 @@ const SaleDetailModal = ({ sale, onClose }) => {
                     <div>
                         <h3 style={{ fontWeight: 700, color: '#1e293b' }}>Venta #{sale.numero_factura}</h3>
                         <p style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
-                            {new Date(sale.fecha_venta).toLocaleString('es-VE')} · {sale.cajero || 'admin'}
+                            {new Date(sale.fecha_venta).toLocaleString('es-VE')}
+                            {sale.cajero && sale.cajero !== 'Local' ? ` · ${sale.cajero}` : ''}
                         </p>
                     </div>
                     <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
@@ -175,13 +176,22 @@ const Sales = () => {
         )
         : sales;
 
-    const totalUsd = filteredSales.reduce((a, s) => a + (s.total_usd_centavos / 100), 0);
-    const totalBs = filteredSales.reduce((a, s) => a + (s.total_bs_centavos / 100), 0);
     const totalPages = Math.max(1, Math.ceil(filteredSales.length / PAGE_SIZE));
     const safePage = Math.min(currentPage, totalPages);
     const startIndex = (safePage - 1) * PAGE_SIZE;
     const paginatedSales = filteredSales.slice(startIndex, startIndex + PAGE_SIZE);
     const hasActiveFilters = Boolean(filters.fechaInicio || filters.fechaFin || filters.search);
+
+    const getSaleMethodDisplay = (sale) => {
+        const methods = sale.payment_methods || [];
+        if (methods.length > 1) {
+            return { label: 'Pago Mixto', bg: '#fffbeb', color: '#d97706' };
+        }
+        if (methods.length === 1) {
+            return { label: formatPaymentLabel(methods[0]), bg: '#eff6ff', color: '#2563eb' };
+        }
+        return { label: sale.moneda_venta || '—', bg: '#f1f5f9', color: '#475569' };
+    };
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', width: '100%', maxWidth: '100%', overflowX: 'hidden' }}>
@@ -189,24 +199,16 @@ const Sales = () => {
             <div>
                 <h1 className="page-title" style={{ fontSize: '1.5rem', margin: 0 }}>Historial de Ventas</h1>
                 <p style={{ color: '#64748b', fontSize: '0.875rem', marginTop: '0.25rem', marginBottom: 0 }}>
-                    Consulta y gestiona todas las transacciones
+                    Consulta y audita facturas emitidas en el POS
                 </p>
             </div>
 
-            {/* KPIs estilo Full-Bleed Moderno */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
-                <StatCard
-                    title="Total Facturado"
-                    value={`$${totalUsd.toFixed(2)}`}
-                    subtitle={`Equivalente: Bs. ${formatBs(totalBs)}`}
-                    icon={DollarSign}
-                    color="#2563eb"
-                    loading={loading && sales.length === 0}
-                />
+            {/* KPI único: Ventas Registradas */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 340px)', gap: '1rem' }}>
                 <StatCard
                     title="Ventas Registradas"
                     value={filteredSales.length}
-                    subtitle={hasActiveFilters ? 'Coinciden con el filtro actual' : 'Total en el historial'}
+                    subtitle={hasActiveFilters ? 'Coinciden con el filtro actual' : 'Facturas en el historial'}
                     icon={ShoppingBag}
                     color="#16a34a"
                     loading={loading && sales.length === 0}
@@ -315,7 +317,6 @@ const Sales = () => {
                             {[
                                 { label: '# Factura', hideMobile: false },
                                 { label: 'Fecha', hideMobile: false },
-                                { label: 'Cajero', hideMobile: true },
                                 { label: 'Items', hideMobile: true },
                                 { label: 'Total USD', hideMobile: false },
                                 { label: 'Total Bs.', hideMobile: true },
@@ -337,7 +338,7 @@ const Sales = () => {
                         {loading ? (
                             Array.from({ length: 6 }).map((_, i) => (
                                 <tr key={i}>
-                                    {[false, false, true, true, false, true, true, true].map((hideMob, j) => (
+                                    {[false, false, true, false, true, true, true].map((hideMob, j) => (
                                         <td key={j} className={hideMob ? 'hide-mobile' : ''} style={{ padding: isMobile ? '0.75rem 0.65rem' : '0.875rem 1rem' }}>
                                             <div style={{ height: '14px', backgroundColor: '#f1f5f9', borderRadius: '0.25rem' }} />
                                         </td>
@@ -346,11 +347,13 @@ const Sales = () => {
                             ))
                         ) : filteredSales.length === 0 ? (
                             <tr>
-                                <td colSpan={8} style={{ textAlign: 'center', padding: '3rem', color: '#94a3b8' }}>
+                                <td colSpan={7} style={{ textAlign: 'center', padding: '3rem', color: '#94a3b8' }}>
                                     No se encontraron ventas
                                 </td>
                             </tr>
-                        ) : paginatedSales.map(sale => (
+                        ) : paginatedSales.map(sale => {
+                            const methodInfo = getSaleMethodDisplay(sale);
+                            return (
                             <tr
                                 key={sale.id}
                                 onClick={() => !detailLoading && openDetail(sale.id)}
@@ -369,9 +372,6 @@ const Sales = () => {
                                         hour: '2-digit', minute: '2-digit'
                                     })}
                                 </td>
-                                <td className="hide-mobile" style={{ padding: '0.875rem 1rem', fontSize: '0.85rem', color: '#374151' }}>
-                                    {sale.cajero || sale.username || 'Local'}
-                                </td>
                                 <td className="hide-mobile" style={{ padding: '0.875rem 1rem', fontSize: '0.85rem', color: '#64748b', textAlign: 'center' }}>
                                     {sale.items_count || '—'}
                                 </td>
@@ -387,11 +387,12 @@ const Sales = () => {
                                 </td>
                                 <td className="hide-mobile" style={{ padding: '0.875rem 1rem' }}>
                                     <span style={{
-                                        fontSize: '0.7rem', padding: '0.2rem 0.5rem',
-                                        borderRadius: '999px', fontWeight: 500,
-                                        backgroundColor: '#eff6ff', color: '#2563eb'
+                                        fontSize: '0.72rem', padding: '0.2rem 0.55rem',
+                                        borderRadius: '999px', fontWeight: 600,
+                                        backgroundColor: methodInfo.bg, color: methodInfo.color,
+                                        whiteSpace: 'nowrap'
                                     }}>
-                                        {sale.moneda_venta}
+                                        {methodInfo.label}
                                     </span>
                                 </td>
                                 <td className="hide-mobile" style={{ padding: '0.875rem 1rem' }}>
@@ -410,7 +411,8 @@ const Sales = () => {
                                     </button>
                                 </td>
                             </tr>
-                        ))}
+                            );
+                        })}
                     </tbody>
                 </table>
                 </div>
