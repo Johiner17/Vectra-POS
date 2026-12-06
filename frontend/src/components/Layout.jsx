@@ -2,10 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import {
     LayoutDashboard, ShoppingCart, Package, ClipboardList,
-    TrendingUp, Settings, Store, Palette, BarChart3, Menu, X, Wallet
+    TrendingUp, Settings, Store, Palette, BarChart3, Menu, X, Wallet, Lock
 } from 'lucide-react';
 import { settingsRepository } from '../services/settingsRepository';
 import { currencyRepository } from '../services/currencyRepository';
+import { securityService } from '../services/securityService';
 
 /** Detecta si la pantalla es móvil (< 768px) */
 function useIsMobile() {
@@ -43,6 +44,23 @@ const Layout = () => {
     const isMobile = useIsMobile();
     const [businessName, setBusinessName] = useState('Vectra POS');
     const [sidebarOpen, setSidebarOpen] = useState(false);
+    const [securityConfig, setSecurityConfig] = useState(null);
+    const [safeUnlocked, setSafeUnlocked] = useState(false);
+
+    useEffect(() => {
+        const loadSecurity = async () => {
+            try {
+                const cfg = await securityService.getConfig();
+                setSecurityConfig(cfg);
+                setSafeUnlocked(securityService.isSessionUnlocked(cfg.autoLockMode));
+            } catch {
+                // ignorar
+            }
+        };
+        loadSecurity();
+        window.addEventListener('vectra:security-updated', loadSecurity);
+        return () => window.removeEventListener('vectra:security-updated', loadSecurity);
+    }, []);
 
     useEffect(() => {
         const loadBusiness = async () => {
@@ -74,10 +92,18 @@ const Layout = () => {
         };
     }, []);
 
-    // Cierra sidebar al navegar en móvil
+    // Cierra sidebar al navegar en móvil y bloquea sesión automáticamente al volver al POS si aplica
     useEffect(() => {
         setSidebarOpen(false);
-    }, [location.pathname]);
+        if (
+            location.pathname === '/pos' &&
+            securityConfig?.enabled &&
+            securityConfig.autoLockMode === 'on_pos' &&
+            securityService.isSessionUnlocked(securityConfig.autoLockMode)
+        ) {
+            securityService.lockSession();
+        }
+    }, [location.pathname, securityConfig]);
 
     /* ── Sidebar compartido (desktop siempre visible / móvil como drawer) ── */
     const SidebarContent = () => (
@@ -124,6 +150,8 @@ const Layout = () => {
             <nav className="sidebar-nav" style={{ flex: 1, padding: '0.85rem 0.75rem', overflowY: 'auto' }}>
                 {navItems.map((item) => {
                     const isActive = location.pathname === item.path;
+                    const itemLocked =
+                        securityService.isRouteProtected(item.path, securityConfig) && !safeUnlocked;
                     return (
                         <Link
                             key={item.path}
@@ -132,6 +160,7 @@ const Layout = () => {
                             style={{
                                 display: 'flex',
                                 alignItems: 'center',
+                                justifyContent: 'space-between',
                                 padding: '0.62rem 0.9rem',
                                 marginBottom: '0.2rem',
                                 borderRadius: '0.6rem',
@@ -144,15 +173,35 @@ const Layout = () => {
                                 WebkitTapHighlightColor: 'transparent',
                             }}
                         >
-                            <item.icon size={18} style={{ marginRight: '0.75rem', flexShrink: 0 }} />
-                            {item.label}
+                            <span style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+                                <item.icon size={18} style={{ marginRight: '0.75rem', flexShrink: 0 }} />
+                                {item.label}
+                            </span>
+                            {itemLocked && (
+                                <Lock size={13} style={{ opacity: 0.7, flexShrink: 0 }} />
+                            )}
                         </Link>
                     );
                 })}
             </nav>
 
-            <div style={{ padding: '0.9rem 1.25rem', borderTop: '1px solid rgba(148, 163, 184, 0.12)', fontSize: '0.74rem', color: '#64748b' }}>
-                Datos guardados en este dispositivo
+            <div style={{ padding: '0.9rem 1.25rem', borderTop: '1px solid rgba(148, 163, 184, 0.12)', fontSize: '0.74rem', color: '#64748b', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                {securityConfig?.enabled && safeUnlocked && (
+                    <button
+                        type="button"
+                        onClick={() => securityService.lockSession()}
+                        style={{
+                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem',
+                            width: '100%', padding: '0.48rem 0.7rem', borderRadius: '0.5rem',
+                            backgroundColor: 'rgba(159, 18, 57, 0.22)',
+                            border: '1px solid rgba(251, 113, 133, 0.35)',
+                            color: '#fda4af', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer',
+                        }}
+                    >
+                        <Lock size={13} /> Bloquear Modo Seguro
+                    </button>
+                )}
+                <span>Datos guardados en este dispositivo</span>
             </div>
         </aside>
     );

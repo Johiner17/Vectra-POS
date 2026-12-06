@@ -9,7 +9,7 @@ const LICENSE_SECRET = 'VECTRA-POS-VE-2026-SOPA-KEY-94F2';
  * Implementación pura en JS de SHA-256 para que funcione tanto en https://
  * como en http://192.168.x.x (donde crypto.subtle no está disponible).
  */
-function sha256Hex(ascii) {
+export function sha256Hex(ascii) {
     const rightRotate = (value, amount) => (value >>> amount) | (value << (32 - amount));
     const mathPow = Math.pow;
     const maxWord = mathPow(2, 32);

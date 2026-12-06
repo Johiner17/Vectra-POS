@@ -3,10 +3,16 @@ import toast from 'react-hot-toast';
 import {
     Save, Building2, Receipt, Database, Download, Upload, Share2,
     FileSpreadsheet, Loader2, ChevronDown, ChevronRight, ShieldCheck, AlertTriangle,
-    FolderOpen, FolderCheck, FolderX
+    FolderOpen, FolderCheck, FolderX, Lock, KeyRound
 } from 'lucide-react';
 import { settingsRepository } from '../services/settingsRepository';
 import { backupService } from '../services/backupService';
+import {
+    securityService,
+    PROTECTABLE_MODULES,
+    AUTO_LOCK_OPTIONS,
+} from '../services/securityService';
+import PinSetupModal from '../components/PinSetupModal';
 
 const SectionHeader = ({ icon: Icon, title, description, isOpen, onToggle }) => (
     <button
@@ -99,10 +105,12 @@ const Settings = () => {
     const [originalConfig, setOriginalConfig] = useState({});
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
-    const [openSections, setOpenSections] = useState({ backups: true, empresa: true });
+    const [openSections, setOpenSections] = useState({ backups: true, seguridad: true, empresa: true });
     const [backupStatus, setBackupStatus] = useState(null);
     const [busyBackup, setBusyBackup] = useState(false);
     const [pendingRestoreFile, setPendingRestoreFile] = useState(null);
+    const [securityConfig, setSecurityConfig] = useState(null);
+    const [pinModal, setPinModal] = useState({ open: false, mode: 'create' });
     const fileInputRef = useRef(null);
     const preparedShareRef = useRef(null);
 
@@ -110,14 +118,16 @@ const Settings = () => {
         try {
             setLoading(true);
             await backupService.requestPersistentStorage();
-            const [loadedConfig, status, prepared] = await Promise.all([
+            const [loadedConfig, status, prepared, secCfg] = await Promise.all([
                 settingsRepository.getConfig(),
                 backupService.getStatus(),
                 backupService.prepareShareFile().catch(() => null),
+                securityService.getConfig(),
             ]);
             setConfig(loadedConfig);
             setOriginalConfig(loadedConfig);
             setBackupStatus(status);
+            setSecurityConfig(secCfg);
             preparedShareRef.current = prepared;
         } catch (error) {
             console.error(error);
@@ -314,6 +324,41 @@ const Settings = () => {
         } finally {
             setBusyBackup(false);
         }
+    };
+
+    const refreshSecurity = useCallback(async () => {
+        const secCfg = await securityService.getConfig();
+        setSecurityConfig(secCfg);
+    }, []);
+
+    const handleToggleSafeMode = async () => {
+        if (!securityConfig) return;
+        if (securityConfig.enabled) {
+            setPinModal({ open: true, mode: 'disable' });
+            return;
+        }
+        if (securityConfig.hasPin) {
+            await securityService.setEnabled(true);
+            await refreshSecurity();
+            toast.success('Modo Seguro activado');
+        } else {
+            setPinModal({ open: true, mode: 'create' });
+        }
+    };
+
+    const handleToggleProtectedModule = async (modPath) => {
+        if (!securityConfig || modPath === '/settings') return;
+        const current = securityConfig.protectedRoutes || [];
+        const exists = current.includes(modPath);
+        const next = exists ? current.filter((p) => p !== modPath) : [...current, modPath];
+        const updated = await securityService.updatePreferences({ protectedRoutes: next });
+        setSecurityConfig(updated);
+    };
+
+    const handleChangeAutoLock = async (autoLockMode) => {
+        const updated = await securityService.updatePreferences({ autoLockMode });
+        setSecurityConfig(updated);
+        toast.success('Preferencia de bloqueo actualizada');
     };
 
     const handleToggleAutoBackup = async (checked) => {
@@ -893,6 +938,192 @@ const Settings = () => {
                     )}
                 </div>
 
+                {/* ==== SECCIÓN: SEGURIDAD Y MODO SEGURO ==== */}
+                <div>
+                    <SectionHeader
+                        icon={Lock}
+                        title="Seguridad y Modo Seguro (PIN)"
+                        description="Protege con contraseña numérica los módulos administrativos y deja libre el POS"
+                        isOpen={openSections.seguridad}
+                        onToggle={() => toggleSection('seguridad')}
+                    />
+                    {openSections.seguridad && (
+                        <div style={sectionBody}>
+                            {/* Switch principal Modo Seguro */}
+                            <div
+                                onClick={handleToggleSafeMode}
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '1rem',
+                                    padding: '0.9rem 1rem',
+                                    borderRadius: '0.875rem',
+                                    backgroundColor: securityConfig?.enabled ? '#ecfdf5' : '#f8fafc',
+                                    border: `1px solid ${securityConfig?.enabled ? '#a7f3d0' : '#e2e8f0'}`,
+                                    marginBottom: '1rem',
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                <div style={{ minWidth: 0 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                        <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0f172a' }}>
+                                            Modo Seguro con PIN numérico
+                                        </span>
+                                        <span style={{
+                                            fontSize: '0.68rem', fontWeight: 700,
+                                            padding: '0.15rem 0.5rem', borderRadius: '999px',
+                                            backgroundColor: securityConfig?.enabled ? '#d1fae5' : '#e2e8f0',
+                                            color: securityConfig?.enabled ? '#047857' : '#475569',
+                                        }}>
+                                            {securityConfig?.enabled ? 'Activo' : 'Desactivado'}
+                                        </span>
+                                    </div>
+                                    <span style={{ display: 'block', fontSize: '0.75rem', color: '#475569', marginTop: '0.22rem', lineHeight: 1.4 }}>
+                                        Cualquier persona puede cobrar en <strong>Punto de Venta</strong>, pero pedirá tu PIN numérico para entrar a los módulos protegidos.
+                                    </span>
+                                </div>
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={Boolean(securityConfig?.enabled)}
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleToggleSafeMode();
+                                    }}
+                                    style={{
+                                        width: '44px', height: '24px', borderRadius: '999px',
+                                        backgroundColor: securityConfig?.enabled ? '#16a34a' : '#cbd5e1',
+                                        position: 'relative', border: 'none', cursor: 'pointer',
+                                        transition: 'background-color 0.2s', flexShrink: 0, padding: 0,
+                                    }}
+                                >
+                                    <span style={{
+                                        position: 'absolute', top: '3px',
+                                        left: securityConfig?.enabled ? '23px' : '3px',
+                                        width: '18px', height: '18px', borderRadius: '50%',
+                                        backgroundColor: 'white', boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+                                        transition: 'left 0.2s',
+                                    }} />
+                                </button>
+                            </div>
+
+                            {/* Opciones de PIN y Bloqueo cuando ya existe PIN o está activo */}
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.65rem' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: '#475569' }}>
+                                        <KeyRound size={15} color="#2563eb" />
+                                        {securityConfig?.hasPin
+                                            ? <span>PIN configurado (<strong>{securityConfig.pinLength} dígitos</strong>)</span>
+                                            : <span>Aún no has creado un PIN numérico</span>}
+                                    </div>
+                                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                        <button
+                                            type="button"
+                                            onClick={() => setPinModal({ open: true, mode: securityConfig?.hasPin ? 'change' : 'create' })}
+                                            style={{
+                                                display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
+                                                padding: '0.48rem 0.85rem', borderRadius: '0.55rem',
+                                                backgroundColor: '#1e293b', color: 'white',
+                                                fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer',
+                                            }}
+                                        >
+                                            <KeyRound size={14} />
+                                            {securityConfig?.hasPin ? 'Cambiar PIN' : 'Crear PIN'}
+                                        </button>
+                                        {securityConfig?.enabled && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    securityService.lockSession();
+                                                    toast.success('Sesión bloqueada');
+                                                }}
+                                                style={{
+                                                    display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
+                                                    padding: '0.48rem 0.85rem', borderRadius: '0.55rem',
+                                                    backgroundColor: '#fff1f2', border: '1px solid #fecdd3',
+                                                    color: '#9f1239', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer',
+                                                }}
+                                            >
+                                                <Lock size={14} /> Bloquear ahora
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {securityConfig?.hasPin && (
+                                    <>
+                                        {/* Cuándo volver a pedir el PIN */}
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
+                                                ¿Cuándo volver a pedir el PIN?
+                                            </label>
+                                            <select
+                                                value={securityConfig.autoLockMode || 'on_pos'}
+                                                onChange={(e) => handleChangeAutoLock(e.target.value)}
+                                                style={inputStyle}
+                                            >
+                                                {AUTO_LOCK_OPTIONS.map((opt) => (
+                                                    <option key={opt.id} value={opt.id}>{opt.label}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+
+                                        {/* Módulos protegidos */}
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.45rem' }}>
+                                                Módulos que requieren PIN
+                                            </label>
+                                            <div style={{
+                                                display: 'grid',
+                                                gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                                                gap: '0.5rem',
+                                            }}>
+                                                {PROTECTABLE_MODULES.map((mod) => {
+                                                    const checked = mod.lockedAlways || (securityConfig.protectedRoutes || []).includes(mod.path);
+                                                    return (
+                                                        <button
+                                                            key={mod.path}
+                                                            type="button"
+                                                            disabled={mod.lockedAlways}
+                                                            onClick={() => handleToggleProtectedModule(mod.path)}
+                                                            style={{
+                                                                display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem',
+                                                                padding: '0.58rem 0.75rem', borderRadius: '0.65rem', textAlign: 'left',
+                                                                border: `1.5px solid ${checked ? '#2563eb' : '#e2e8f0'}`,
+                                                                backgroundColor: checked ? '#eff6ff' : 'white',
+                                                                cursor: mod.lockedAlways ? 'default' : 'pointer',
+                                                                opacity: mod.lockedAlways ? 0.9 : 1,
+                                                            }}
+                                                        >
+                                                            <div style={{ minWidth: 0 }}>
+                                                                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0f172a' }}>
+                                                                    {mod.label}
+                                                                </div>
+                                                                <div style={{ fontSize: '0.68rem', color: '#64748b' }}>
+                                                                    {mod.lockedAlways ? 'Siempre protegido en Modo Seguro' : mod.description}
+                                                                </div>
+                                                            </div>
+                                                            <span style={{
+                                                                width: '18px', height: '18px', borderRadius: '0.35rem', flexShrink: 0,
+                                                                backgroundColor: checked ? '#2563eb' : '#e2e8f0',
+                                                                color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                                fontSize: '0.7rem', fontWeight: 800,
+                                                            }}>
+                                                                {checked ? '✓' : ''}
+                                                            </span>
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+                        </div>
+                    )}
+                </div>
+
                 {/* ==== SECCIÓN: EMPRESA ==== */}
                 <div>
                     <SectionHeader
@@ -1062,6 +1293,13 @@ const Settings = () => {
                     </div>
                 </div>
             )}
+
+            <PinSetupModal
+                isOpen={pinModal.open}
+                mode={pinModal.mode}
+                onClose={() => setPinModal((p) => ({ ...p, open: false }))}
+                onCompleted={refreshSecurity}
+            />
 
             <style>{`
                 @keyframes spin {
