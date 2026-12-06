@@ -34,12 +34,12 @@ const CustomTooltip = ({ active, payload, label, period }) => {
                 <p style={{ fontWeight: 600, marginBottom: '0.25rem', fontSize: '0.8rem', color: '#1e293b' }}>{labelFormatted}</p>
                 <p style={{ color: '#2563eb', fontSize: '0.9rem', fontWeight: 700, margin: 0 }}>Ventas: ${payload[0].value.toFixed(2)} USD</p>
                 {payload[0].payload.egresos > 0 && (
-                    <p style={{ color: '#dc2626', fontSize: '0.8rem', fontWeight: 600, margin: '0.15rem 0 0' }}>
+                    <p style={{ color: '#9f1239', fontSize: '0.8rem', fontWeight: 600, margin: '0.15rem 0 0' }}>
                         Egresos: -${payload[0].payload.egresos.toFixed(2)} USD
                     </p>
                 )}
                 {payload[0].payload.neto !== undefined && payload[0].payload.egresos > 0 && (
-                    <p style={{ color: payload[0].payload.neto >= 0 ? '#16a34a' : '#dc2626', fontSize: '0.8rem', fontWeight: 700, margin: '0.15rem 0 0' }}>
+                    <p style={{ color: payload[0].payload.neto >= 0 ? '#16a34a' : '#9f1239', fontSize: '0.8rem', fontWeight: 700, margin: '0.15rem 0 0' }}>
                         Neto real: ${payload[0].payload.neto.toFixed(2)} USD
                     </p>
                 )}
@@ -227,7 +227,7 @@ const Reports = () => {
                         ? `Margen neto: ${data.cash_flow.margen_neto_pct}% · Bs. ${data.cash_flow.ganancia_neta_bs.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                         : ''}
                     icon={Wallet}
-                    color={data?.cash_flow?.ganancia_neta_usd < 0 ? '#dc2626' : '#16a34a'}
+                    color={data?.cash_flow?.ganancia_neta_usd < 0 ? '#9f1239' : '#16a34a'}
                     loading={loading}
                 />
                 <StatCard
@@ -249,7 +249,7 @@ const Reports = () => {
                         ? `Bs. ${data.cash_flow.egresos_bs.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                         : ''}
                     icon={ArrowDownRight}
-                    color="#dc2626"
+                    color="#9f1239"
                     loading={loading}
                 />
                 <StatCard

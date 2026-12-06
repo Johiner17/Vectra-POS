@@ -144,9 +144,9 @@ const CashFlow = () => {
                         style={{
                             display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
                             padding: '0.6rem 0.95rem', borderRadius: '0.65rem',
-                            backgroundColor: '#dc2626', color: 'white',
+                            backgroundColor: '#9f1239', color: 'white',
                             fontSize: '0.84rem', fontWeight: 700, cursor: 'pointer',
-                            boxShadow: '0 4px 12px rgba(220,38,38,0.25)',
+                            boxShadow: '0 4px 12px rgba(159,18,57,0.22)',
                         }}
                     >
                         <ArrowDownRight size={16} /> Registrar Gasto
@@ -232,7 +232,7 @@ const CashFlow = () => {
                         ? `Bs. ${formatBs(summary.neto_bs)} · Margen ${summary.margen_neto_pct}%`
                         : ''}
                     icon={Wallet}
-                    color={netPositive ? '#16a34a' : '#dc2626'}
+                    color={netPositive ? '#16a34a' : '#9f1239'}
                     loading={loading}
                 />
                 <StatCard
@@ -256,7 +256,7 @@ const CashFlow = () => {
                     value={summary ? `-$${summary.egresos_usd.toFixed(2)}` : '-$0.00'}
                     subtitle={summary ? `${summary.egresos_count} gastos · Bs. ${formatBs(summary.egresos_bs)}` : ''}
                     icon={ArrowDownRight}
-                    color="#dc2626"
+                    color="#9f1239"
                     loading={loading}
                 />
             </div>
@@ -282,7 +282,7 @@ const CashFlow = () => {
                                     <Tooltip content={<ChartTooltip period={period} />} />
                                     <Legend wrapperStyle={{ fontSize: '0.78rem' }} />
                                     <Bar dataKey="ingresos" name="Ingresos" fill="#2563eb" radius={[4, 4, 0, 0]} />
-                                    <Bar dataKey="egresos" name="Gastos" fill="#dc2626" radius={[4, 4, 0, 0]} />
+                                    <Bar dataKey="egresos" name="Gastos" fill="#9f1239" radius={[4, 4, 0, 0]} />
                                 </BarChart>
                             </ResponsiveContainer>
                         ) : (
@@ -332,7 +332,7 @@ const CashFlow = () => {
                                             <span style={{ fontWeight: 600, color: '#334155' }}>
                                                 {cat.label} <span style={{ color: '#94a3b8', fontSize: '0.72rem' }}>({cat.count})</span>
                                             </span>
-                                            <span style={{ fontWeight: 700, color: '#dc2626' }}>
+                                            <span style={{ fontWeight: 700, color: '#9f1239' }}>
                                                 -${cat.total_usd.toFixed(2)} <span style={{ color: '#94a3b8', fontSize: '0.72rem' }}>({cat.pct}%)</span>
                                             </span>
                                         </div>
@@ -365,7 +365,7 @@ const CashFlow = () => {
                                         </p>
                                     </div>
                                     <div style={{ textAlign: 'right' }}>
-                                        <p style={{ margin: 0, fontSize: '0.86rem', fontWeight: 800, color: ch.neto_usd >= 0 ? '#0f172a' : '#dc2626' }}>
+                                        <p style={{ margin: 0, fontSize: '0.86rem', fontWeight: 800, color: ch.neto_usd >= 0 ? '#0f172a' : '#9f1239' }}>
                                             ${ch.neto_usd.toFixed(2)}
                                         </p>
                                         {ch.moneda === 'BS' && (
@@ -457,8 +457,8 @@ const CashFlow = () => {
                                             <span style={{
                                                 display: 'inline-block', fontSize: '0.68rem', fontWeight: 700,
                                                 padding: '0.15rem 0.45rem', borderRadius: '999px',
-                                                backgroundColor: isIngreso ? '#dcfce7' : '#fee2e2',
-                                                color: isIngreso ? '#15803d' : '#b91c1c',
+                                                backgroundColor: isIngreso ? '#dcfce7' : '#ffe4e6',
+                                                color: isIngreso ? '#15803d' : '#881337',
                                                 marginBottom: '0.3rem',
                                             }}>
                                                 {isIngreso ? 'Entrada' : 'Gasto'} · {cat.label}
@@ -467,7 +467,7 @@ const CashFlow = () => {
                                             {m.notas && <p style={{ margin: '0.15rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>{m.notas}</p>}
                                         </div>
                                         <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                                            <p style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: isIngreso ? '#16a34a' : '#dc2626' }}>
+                                            <p style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: isIngreso ? '#16a34a' : '#9f1239' }}>
                                                 {isIngreso ? '+' : '-'}${usdVal.toFixed(2)}
                                             </p>
                                             <p style={{ margin: 0, fontSize: '0.72rem', color: '#64748b' }}>
@@ -481,7 +481,7 @@ const CashFlow = () => {
                                             <button type="button" onClick={() => openEditModal(m)} style={{ padding: '0.3rem', borderRadius: '0.4rem', backgroundColor: '#eff6ff', color: '#2563eb' }}>
                                                 <Pencil size={14} />
                                             </button>
-                                            <button type="button" onClick={() => setPendingDelete(m)} style={{ padding: '0.3rem', borderRadius: '0.4rem', backgroundColor: '#fef2f2', color: '#dc2626' }}>
+                                            <button type="button" onClick={() => setPendingDelete(m)} style={{ padding: '0.3rem', borderRadius: '0.4rem', backgroundColor: '#fff1f2', color: '#9f1239' }}>
                                                 <Trash2 size={14} />
                                             </button>
                                         </div>
@@ -521,8 +521,8 @@ const CashFlow = () => {
                                                 <span style={{
                                                     display: 'inline-block', fontSize: '0.72rem', fontWeight: 700,
                                                     padding: '0.18rem 0.5rem', borderRadius: '999px',
-                                                    backgroundColor: isIngreso ? '#dcfce7' : '#fee2e2',
-                                                    color: isIngreso ? '#15803d' : '#b91c1c',
+                                                    backgroundColor: isIngreso ? '#dcfce7' : '#ffe4e6',
+                                                    color: isIngreso ? '#15803d' : '#881337',
                                                     whiteSpace: 'nowrap',
                                                 }}>
                                                     {isIngreso ? 'Entrada' : 'Gasto'} · {cat.label}
@@ -535,7 +535,7 @@ const CashFlow = () => {
                                             <td style={{ padding: '0.75rem 0.65rem', color: '#475569', whiteSpace: 'nowrap' }}>
                                                 {method.label}
                                             </td>
-                                            <td style={{ padding: '0.75rem 0.65rem', textAlign: 'right', fontWeight: 800, color: isIngreso ? '#16a34a' : '#dc2626', whiteSpace: 'nowrap' }}>
+                                            <td style={{ padding: '0.75rem 0.65rem', textAlign: 'right', fontWeight: 800, color: isIngreso ? '#16a34a' : '#9f1239', whiteSpace: 'nowrap' }}>
                                                 {isIngreso ? '+' : '-'}${usdVal.toFixed(2)}
                                             </td>
                                             <td style={{ padding: '0.75rem 0.65rem', textAlign: 'right', color: '#475569', whiteSpace: 'nowrap' }}>
@@ -553,7 +553,7 @@ const CashFlow = () => {
                                                 <button
                                                     type="button"
                                                     onClick={() => setPendingDelete(m)}
-                                                    style={{ padding: '0.35rem', borderRadius: '0.4rem', backgroundColor: '#fef2f2', color: '#dc2626', cursor: 'pointer' }}
+                                                    style={{ padding: '0.35rem', borderRadius: '0.4rem', backgroundColor: '#fff1f2', color: '#9f1239', cursor: 'pointer' }}
                                                     title="Eliminar"
                                                 >
                                                     <Trash2 size={14} />
@@ -607,7 +607,7 @@ const CashFlow = () => {
                             <button
                                 type="button"
                                 onClick={confirmDelete}
-                                style={{ flex: 1, padding: '0.65rem', borderRadius: '0.55rem', backgroundColor: '#dc2626', color: 'white', fontWeight: 700 }}
+                                style={{ flex: 1, padding: '0.65rem', borderRadius: '0.55rem', backgroundColor: '#9f1239', color: 'white', fontWeight: 700 }}
                             >
                                 Eliminar
                             </button>

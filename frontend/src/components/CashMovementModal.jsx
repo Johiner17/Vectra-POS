@@ -1,14 +1,39 @@
 import React, { useState, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
-import { X, ArrowDownRight, ArrowUpRight, Save, DollarSign } from 'lucide-react';
+import {
+    X, ArrowDownRight, ArrowUpRight, Save, DollarSign, Edit3,
+    Utensils, Package, Zap, Users, Truck, Wrench, Wallet, MoreHorizontal,
+    PiggyBank, Banknote, PlusCircle, SlidersHorizontal
+} from 'lucide-react';
 import {
     EXPENSE_CATEGORIES,
     INCOME_CATEGORIES,
     CASH_PAYMENT_METHODS,
     cashFlowRepository,
+    getCategoryMeta,
 } from '../services/cashFlowRepository';
+import { currencyRepository } from '../services/currencyRepository';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { formatBs } from '../utils/formatters';
+
+const EXPENSE_COLOR = '#9f1239'; // Vinotinto sobrio (menos chillón)
+const EXPENSE_SHADOW = 'rgba(159, 18, 57, 0.25)';
+
+const CATEGORY_ICONS = {
+    ingredientes: Utensils,
+    mercancia: Package,
+    servicios: Zap,
+    personal: Users,
+    transporte: Truck,
+    mantenimiento: Wrench,
+    retiro: Wallet,
+    otros_egresos: MoreHorizontal,
+    aporte_caja: PiggyBank,
+    cobro_deuda: Banknote,
+    ingreso_extra: PlusCircle,
+    ajuste_positivo: SlidersHorizontal,
+    otros_ingresos: MoreHorizontal,
+};
 
 function toLocalDateTimeInputValue(dateInput) {
     const d = dateInput ? new Date(dateInput) : new Date();
@@ -30,13 +55,42 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
     const [notas, setNotas] = useState('');
     const [moneda, setMoneda] = useState('USD');
     const [monto, setMonto] = useState('');
+    const [todayRate, setTodayRate] = useState(currentRate || 0);
     const [tasaBcv, setTasaBcv] = useState('');
+    const [showRateEditor, setShowRateEditor] = useState(false);
     const [metodoPago, setMetodoPago] = useState('efectivo_usd');
     const [fechaLocal, setFechaLocal] = useState('');
     const [saving, setSaving] = useState(false);
 
     useEffect(() => {
         if (!isOpen) return;
+
+        let cancelled = false;
+        const initRate = async () => {
+            let resolvedRate = Number(currentRate || 0);
+            if (resolvedRate <= 0) {
+                try {
+                    const latest = await currencyRepository.getLatestRate();
+                    resolvedRate = Number(latest?.tasa || 0);
+                } catch {
+                    resolvedRate = 0;
+                }
+            }
+            if (cancelled) return;
+            setTodayRate(resolvedRate);
+
+            if (movement) {
+                const movRate = Number(movement.tasa_bcv_usada || resolvedRate || 0);
+                setTasaBcv(movRate > 0 ? String(movRate) : '');
+                setShowRateEditor(Boolean(resolvedRate > 0 && movRate > 0 && Math.abs(movRate - resolvedRate) > 0.01));
+            } else {
+                setTasaBcv(resolvedRate > 0 ? String(resolvedRate) : '');
+                setShowRateEditor(false);
+            }
+        };
+
+        initRate();
+
         if (movement) {
             setTipo(movement.tipo || 'egreso');
             setCategoria(movement.categoria || (movement.tipo === 'ingreso' ? 'ingreso_extra' : 'otros_egresos'));
@@ -48,7 +102,6 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
                     ? String((Number(movement.monto_original_centavos) / 100).toFixed(2))
                     : ''
             );
-            setTasaBcv(String(movement.tasa_bcv_usada || currentRate || ''));
             setMetodoPago(movement.metodo_pago || 'efectivo_usd');
             setFechaLocal(toLocalDateTimeInputValue(movement.fecha || movement.created_at));
         } else {
@@ -59,10 +112,13 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
             setNotas('');
             setMoneda('USD');
             setMonto('');
-            setTasaBcv(currentRate > 0 ? String(currentRate) : '');
             setMetodoPago('efectivo_usd');
             setFechaLocal(toLocalDateTimeInputValue(new Date()));
         }
+
+        return () => {
+            cancelled = true;
+        };
     }, [isOpen, movement, initialType, currentRate]);
 
     if (!isOpen) return null;
@@ -70,13 +126,14 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
     const categories = tipo === 'ingreso' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
     const quickChips = tipo === 'ingreso' ? QUICK_INCOME_CHIPS : QUICK_EXPENSE_CHIPS;
     const parsedMonto = parseFloat(monto) || 0;
-    const parsedRate = parseFloat(tasaBcv) || 0;
+    const effectiveRate = parseFloat(tasaBcv) || todayRate || 0;
+    const isUsingTodayRate = todayRate > 0 && Math.abs(effectiveRate - todayRate) < 0.01;
 
     const equivalentPreview =
-        parsedMonto > 0 && parsedRate > 0
+        parsedMonto > 0 && effectiveRate > 0
             ? moneda === 'BS'
-                ? `≈ $${(parsedMonto / parsedRate).toFixed(2)} USD`
-                : `≈ Bs. ${formatBs(parsedMonto * parsedRate)}`
+                ? `≈ $${(parsedMonto / effectiveRate).toFixed(2)} USD`
+                : `≈ Bs. ${formatBs(parsedMonto * effectiveRate)}`
             : null;
 
     const handleTypeSwitch = (newTipo) => {
@@ -97,30 +154,28 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!concepto.trim()) {
-            toast.error('Ingresa una descripción o concepto.');
-            return;
-        }
         if (parsedMonto <= 0) {
             toast.error('Ingresa un monto mayor a cero.');
             return;
         }
-        if (moneda === 'BS' && parsedRate <= 0) {
-            toast.error('Ingresa una tasa BCV válida para convertir el monto en Bs.');
+        if (moneda === 'BS' && effectiveRate <= 0) {
+            toast.error('No hay tasa BCV registrada. Configúrala en Tasa BCV o ingrésala manualmente.');
+            setShowRateEditor(true);
             return;
         }
 
         setSaving(true);
         try {
             const fechaIso = fechaLocal ? new Date(fechaLocal).toISOString() : new Date().toISOString();
+            const finalConcept = concepto.trim() || getCategoryMeta(categoria, tipo).label;
             const payload = {
                 tipo,
                 categoria,
-                concepto: concepto.trim(),
+                concepto: finalConcept,
                 notas: notas.trim(),
                 moneda,
                 monto: parsedMonto,
-                tasa_bcv_usada: parsedRate,
+                tasa_bcv_usada: effectiveRate,
                 metodo_pago: metodoPago,
                 fecha: fechaIso,
             };
@@ -170,7 +225,7 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
                 style={{
                     backgroundColor: 'white',
                     borderRadius: isMobile ? '1.5rem 1.5rem 0 0' : '1.25rem',
-                    width: isMobile ? '100%' : 'min(520px, calc(100vw - 2rem))',
+                    width: isMobile ? '100%' : 'min(540px, calc(100vw - 2rem))',
                     maxHeight: isMobile ? '93dvh' : '90dvh',
                     boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.28)',
                     display: 'flex',
@@ -180,7 +235,7 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
             >
                 {/* Header */}
                 <div style={{
-                    padding: '1.15rem 1.35rem',
+                    padding: '1.1rem 1.35rem',
                     borderBottom: '1px solid #f1f5f9',
                     display: 'flex',
                     justifyContent: 'space-between',
@@ -209,7 +264,7 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
                 </div>
 
                 {/* Body */}
-                <form onSubmit={handleSubmit} style={{ overflowY: 'auto', padding: '1.25rem 1.35rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <form onSubmit={handleSubmit} style={{ overflowY: 'auto', padding: '1.2rem 1.35rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                     {/* Selector Tipo: Salida vs Entrada */}
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', backgroundColor: '#f1f5f9', padding: '0.3rem', borderRadius: '0.75rem' }}>
                         <button
@@ -219,9 +274,9 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
                                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem',
                                 padding: '0.6rem', borderRadius: '0.55rem', cursor: 'pointer',
                                 fontWeight: 700, fontSize: '0.84rem',
-                                backgroundColor: tipo === 'egreso' ? '#dc2626' : 'transparent',
+                                backgroundColor: tipo === 'egreso' ? EXPENSE_COLOR : 'transparent',
                                 color: tipo === 'egreso' ? 'white' : '#475569',
-                                boxShadow: tipo === 'egreso' ? '0 2px 8px rgba(220,38,38,0.28)' : 'none',
+                                boxShadow: tipo === 'egreso' ? `0 2px 8px ${EXPENSE_SHADOW}` : 'none',
                                 transition: 'all 0.15s',
                             }}
                         >
@@ -244,7 +299,7 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
                         </button>
                     </div>
 
-                    {/* Monto y Moneda */}
+                    {/* Monto y Moneda (Tasa BCV automática) */}
                     <div style={{
                         padding: '0.9rem',
                         borderRadius: '0.85rem',
@@ -252,11 +307,11 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
                         border: '1px solid #e2e8f0',
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: '0.7rem',
+                        gap: '0.65rem',
                     }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
                             <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155' }}>
-                                Moneda y Monto
+                                Monto ({moneda})
                             </span>
                             <div style={{ display: 'inline-flex', backgroundColor: '#e2e8f0', borderRadius: '0.5rem', padding: '0.18rem' }}>
                                 {['USD', 'BS'].map((cur) => (
@@ -281,101 +336,175 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
                             </div>
                         </div>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '0.65rem' }}>
-                            <div>
-                                <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 600, color: '#64748b', marginBottom: '0.25rem' }}>
-                                    Monto ({moneda})
-                                </label>
-                                <div style={{
-                                    display: 'flex', alignItems: 'center',
-                                    backgroundColor: 'white', border: '1.5px solid #cbd5e1',
-                                    borderRadius: '0.6rem', padding: '0.45rem 0.65rem',
-                                }}>
-                                    <span style={{ fontSize: '0.88rem', fontWeight: 700, color: '#64748b', marginRight: '0.35rem' }}>
-                                        {moneda === 'USD' ? '$' : 'Bs.'}
+                        <div style={{
+                            display: 'flex', alignItems: 'center',
+                            backgroundColor: 'white', border: '1.5px solid #cbd5e1',
+                            borderRadius: '0.65rem', padding: '0.5rem 0.75rem',
+                        }}>
+                            <span style={{ fontSize: '0.95rem', fontWeight: 700, color: '#64748b', marginRight: '0.4rem' }}>
+                                {moneda === 'USD' ? '$' : 'Bs.'}
+                            </span>
+                            <input
+                                type="number"
+                                step="0.01"
+                                min="0.01"
+                                value={monto}
+                                onChange={(e) => setMonto(e.target.value)}
+                                placeholder="0.00"
+                                required
+                                style={{
+                                    width: '100%', border: 'none', outline: 'none',
+                                    fontSize: '1.2rem', fontWeight: 800, color: '#0f172a', textAlign: 'right',
+                                }}
+                            />
+                        </div>
+
+                        {/* Info de tasa automática + opción de ajustar para fechas pasadas */}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
+                            <div style={{ fontSize: '0.74rem', color: '#475569', display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                                {effectiveRate > 0 ? (
+                                    <span>
+                                        {isUsingTodayRate ? 'Tasa BCV de hoy:' : 'Tasa personalizada:'}{' '}
+                                        <strong style={{ color: '#0f172a' }}>Bs. {formatBs(effectiveRate)}</strong>
                                     </span>
+                                ) : (
+                                    <span style={{ color: '#b45309', fontWeight: 600 }}>Sin tasa BCV guardada</span>
+                                )}
+                                {equivalentPreview && (
+                                    <span style={{ color: '#2563eb', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.15rem' }}>
+                                        · <DollarSign size={12} /> {equivalentPreview}
+                                    </span>
+                                )}
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => setShowRateEditor((v) => !v)}
+                                style={{
+                                    display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
+                                    padding: '0.2rem 0.5rem', borderRadius: '0.4rem',
+                                    backgroundColor: showRateEditor ? '#e2e8f0' : 'white',
+                                    border: '1px solid #cbd5e1',
+                                    color: '#334155', fontSize: '0.7rem', fontWeight: 600, cursor: 'pointer',
+                                }}
+                            >
+                                <Edit3 size={11} />
+                                {showRateEditor ? 'Ocultar tasa' : 'Cambiar tasa'}
+                            </button>
+                        </div>
+
+                        {showRateEditor && (
+                            <div style={{
+                                display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.6rem',
+                                paddingTop: '0.55rem', borderTop: '1px dashed #cbd5e1',
+                            }}>
+                                <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                                    Usa otra tasa si registras un movimiento de días anteriores:
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
                                     <input
                                         type="number"
                                         step="0.01"
-                                        min="0.01"
-                                        value={monto}
-                                        onChange={(e) => setMonto(e.target.value)}
+                                        min="0"
+                                        value={tasaBcv}
+                                        onChange={(e) => setTasaBcv(e.target.value)}
                                         placeholder="0.00"
-                                        required
                                         style={{
-                                            width: '100%', border: 'none', outline: 'none',
-                                            fontSize: '1.05rem', fontWeight: 800, color: '#0f172a', textAlign: 'right',
+                                            width: '105px', padding: '0.35rem 0.55rem',
+                                            backgroundColor: 'white', border: '1.5px solid #cbd5e1',
+                                            borderRadius: '0.5rem', fontSize: '0.85rem', fontWeight: 700,
+                                            color: '#0f172a', textAlign: 'right', outline: 'none',
                                         }}
                                     />
+                                    {todayRate > 0 && !isUsingTodayRate && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setTasaBcv(String(todayRate))}
+                                            style={{
+                                                padding: '0.35rem 0.5rem', borderRadius: '0.45rem',
+                                                backgroundColor: '#eff6ff', color: '#2563eb',
+                                                fontSize: '0.7rem', fontWeight: 700, cursor: 'pointer',
+                                            }}
+                                        >
+                                            Hoy
+                                        </button>
+                                    )}
                                 </div>
-                            </div>
-
-                            <div>
-                                <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 600, color: '#64748b', marginBottom: '0.25rem' }}>
-                                    Tasa BCV (Bs/$)
-                                </label>
-                                <input
-                                    type="number"
-                                    step="0.01"
-                                    min="0"
-                                    value={tasaBcv}
-                                    onChange={(e) => setTasaBcv(e.target.value)}
-                                    placeholder="0.00"
-                                    style={{
-                                        width: '100%', padding: '0.52rem 0.65rem',
-                                        backgroundColor: 'white', border: '1.5px solid #cbd5e1',
-                                        borderRadius: '0.6rem', fontSize: '0.9rem', fontWeight: 700,
-                                        color: '#334155', textAlign: 'right', outline: 'none',
-                                    }}
-                                />
-                            </div>
-                        </div>
-
-                        {equivalentPreview && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.76rem', fontWeight: 600, color: '#2563eb' }}>
-                                <DollarSign size={13} /> Equivalente registrado: <strong>{equivalentPreview}</strong>
                             </div>
                         )}
                     </div>
 
-                    {/* Categoría */}
+                    {/* Categoría Visual (Tarjetas con íconos en lugar de select nativo) */}
                     <div>
                         <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.45rem' }}>
                             Categoría
                         </label>
-                        <select
-                            value={categoria}
-                            onChange={(e) => setCategoria(e.target.value)}
-                            style={{
-                                width: '100%', padding: '0.6rem 0.75rem',
-                                borderRadius: '0.6rem', border: '1.5px solid #e2e8f0',
-                                backgroundColor: '#f8fafc', fontSize: '0.88rem', fontWeight: 600, color: '#0f172a',
-                                outline: 'none',
-                            }}
-                        >
-                            {categories.map((cat) => (
-                                <option key={cat.id} value={cat.id}>
-                                    {cat.label}
-                                </option>
-                            ))}
-                        </select>
+                        <div style={{
+                            display: 'grid',
+                            gridTemplateColumns: isMobile ? 'repeat(2, minmax(0, 1fr))' : 'repeat(2, minmax(0, 1fr))',
+                            gap: '0.45rem',
+                        }}>
+                            {categories.map((cat) => {
+                                const IconComp = CATEGORY_ICONS[cat.id] || MoreHorizontal;
+                                const selected = categoria === cat.id;
+                                const activeColor = tipo === 'egreso' ? EXPENSE_COLOR : '#16a34a';
+                                const activeBg = tipo === 'egreso' ? '#fff1f2' : '#f0fdf4';
+                                return (
+                                    <button
+                                        key={cat.id}
+                                        type="button"
+                                        onClick={() => setCategoria(cat.id)}
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '0.5rem',
+                                            padding: '0.55rem 0.65rem',
+                                            borderRadius: '0.65rem',
+                                            border: `1.5px solid ${selected ? activeColor : '#e2e8f0'}`,
+                                            backgroundColor: selected ? activeBg : 'white',
+                                            color: selected ? activeColor : '#334155',
+                                            textAlign: 'left',
+                                            cursor: 'pointer',
+                                            transition: 'all 0.14s',
+                                        }}
+                                    >
+                                        <span style={{
+                                            width: '26px', height: '26px', borderRadius: '0.45rem',
+                                            backgroundColor: selected ? activeColor : '#f1f5f9',
+                                            color: selected ? 'white' : '#64748b',
+                                            display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                                        }}>
+                                            <IconComp size={14} />
+                                        </span>
+                                        <span style={{
+                                            fontSize: '0.78rem',
+                                            fontWeight: selected ? 700 : 600,
+                                            lineHeight: 1.2,
+                                            overflow: 'hidden',
+                                            textOverflow: 'ellipsis',
+                                        }}>
+                                            {cat.label}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
                     </div>
 
-                    {/* Concepto + Chips rápidos */}
+                    {/* Descripción / Concepto (Opcional) */}
                     <div>
                         <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                            Concepto / Descripción
+                            Descripción / Concepto <span style={{ fontWeight: 500, color: '#94a3b8' }}>(Opcional)</span>
                         </label>
                         <input
                             type="text"
                             value={concepto}
                             onChange={(e) => setConcepto(e.target.value)}
-                            placeholder={tipo === 'egreso' ? 'Ej: Compra de verduras, pollo, aceite...' : 'Ej: Fondo inicial de caja...'}
-                            required
+                            placeholder={`Si lo dejas vacío se guardará como "${getCategoryMeta(categoria, tipo).label}"`}
                             style={{
                                 width: '100%', padding: '0.62rem 0.75rem',
                                 borderRadius: '0.6rem', border: '1.5px solid #e2e8f0',
-                                fontSize: '0.9rem', color: '#0f172a', outline: 'none',
+                                fontSize: '0.88rem', color: '#0f172a', outline: 'none',
                             }}
                         />
                         {!movement && (
@@ -402,29 +531,38 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
                         )}
                     </div>
 
-                    {/* Método de Pago y Fecha */}
-                    <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '0.75rem' }}>
-                        <div>
-                            <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                                Medio de Pago / Caja
-                            </label>
-                            <select
-                                value={metodoPago}
-                                onChange={(e) => setMetodoPago(e.target.value)}
-                                style={{
-                                    width: '100%', padding: '0.58rem 0.7rem',
-                                    borderRadius: '0.6rem', border: '1.5px solid #e2e8f0',
-                                    backgroundColor: '#f8fafc', fontSize: '0.85rem', fontWeight: 600, color: '#0f172a',
-                                    outline: 'none',
-                                }}
-                            >
-                                {CASH_PAYMENT_METHODS.map((m) => (
-                                    <option key={m.id} value={m.id}>
+                    {/* Medio de Pago (Chips) y Fecha */}
+                    <div>
+                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.4rem' }}>
+                            Medio de Pago / Caja
+                        </label>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                            {CASH_PAYMENT_METHODS.map((m) => {
+                                const active = metodoPago === m.id;
+                                return (
+                                    <button
+                                        key={m.id}
+                                        type="button"
+                                        onClick={() => setMetodoPago(m.id)}
+                                        style={{
+                                            padding: '0.42rem 0.7rem',
+                                            borderRadius: '0.55rem',
+                                            border: `1.5px solid ${active ? '#2563eb' : '#e2e8f0'}`,
+                                            backgroundColor: active ? '#eff6ff' : 'white',
+                                            color: active ? '#1d4ed8' : '#475569',
+                                            fontSize: '0.78rem',
+                                            fontWeight: active ? 700 : 600,
+                                            cursor: 'pointer',
+                                        }}
+                                    >
                                         {m.label}
-                                    </option>
-                                ))}
-                            </select>
+                                    </button>
+                                );
+                            })}
                         </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '0.75rem' }}>
                         <div>
                             <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
                                 Fecha y Hora
@@ -441,28 +579,26 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
                                 }}
                             />
                         </div>
-                    </div>
-
-                    {/* Notas opcionales */}
-                    <div>
-                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
-                            Notas / Proveedor / Referencia <span style={{ fontWeight: 500, color: '#94a3b8' }}>(Opcional)</span>
-                        </label>
-                        <textarea
-                            rows={2}
-                            value={notas}
-                            onChange={(e) => setNotas(e.target.value)}
-                            placeholder="Detalle adicional, nro. de factura del proveedor o referencia..."
-                            style={{
-                                width: '100%', padding: '0.58rem 0.75rem',
-                                borderRadius: '0.6rem', border: '1.5px solid #e2e8f0',
-                                fontSize: '0.86rem', color: '#0f172a', resize: 'vertical', outline: 'none',
-                            }}
-                        />
+                        <div>
+                            <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
+                                Notas <span style={{ fontWeight: 500, color: '#94a3b8' }}>(Opcional)</span>
+                            </label>
+                            <input
+                                type="text"
+                                value={notas}
+                                onChange={(e) => setNotas(e.target.value)}
+                                placeholder="Proveedor, ref..."
+                                style={{
+                                    width: '100%', padding: '0.56rem 0.7rem',
+                                    borderRadius: '0.6rem', border: '1.5px solid #e2e8f0',
+                                    fontSize: '0.84rem', color: '#0f172a', outline: 'none',
+                                }}
+                            />
+                        </div>
                     </div>
 
                     {/* Footer */}
-                    <div style={{ display: 'flex', gap: '0.65rem', paddingTop: '0.4rem' }}>
+                    <div style={{ display: 'flex', gap: '0.65rem', paddingTop: '0.35rem' }}>
                         <button
                             type="button"
                             onClick={onClose}
@@ -479,7 +615,7 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
                             disabled={saving}
                             style={{
                                 flex: 2, padding: '0.75rem', borderRadius: '0.65rem',
-                                backgroundColor: tipo === 'ingreso' ? '#16a34a' : '#dc2626',
+                                backgroundColor: tipo === 'ingreso' ? '#16a34a' : EXPENSE_COLOR,
                                 color: 'white', fontWeight: 700, fontSize: '0.9rem',
                                 cursor: saving ? 'not-allowed' : 'pointer',
                                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem',

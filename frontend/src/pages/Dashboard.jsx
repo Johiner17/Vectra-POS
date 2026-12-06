@@ -118,7 +118,7 @@ const Dashboard = () => {
                                 : 'Sin egresos hoy')
                         : ''}
                     icon={Wallet}
-                    color={stats && stats.today.neto_usd < 0 ? '#dc2626' : '#16a34a'}
+                    color={stats && stats.today.neto_usd < 0 ? '#9f1239' : '#16a34a'}
                     loading={loading}
                 />
                 <StatCard

@@ -152,10 +152,8 @@ export const cashFlowRepository = {
         if (tipo !== 'ingreso' && tipo !== 'egreso') {
             throw new Error('Tipo de movimiento inválido.');
         }
-        const cleanConcept = String(concepto || '').trim();
-        if (!cleanConcept) {
-            throw new Error('Ingresa una descripción o concepto para el movimiento.');
-        }
+        const catId = categoria || (tipo === 'ingreso' ? 'ingreso_extra' : 'otros_egresos');
+        const cleanConcept = String(concepto || '').trim() || getCategoryMeta(catId, tipo).label;
 
         let rate = Number(tasa_bcv_usada || 0);
         if (rate <= 0) {
@@ -189,10 +187,9 @@ export const cashFlowRepository = {
         }
 
         const tipo = data.tipo ?? existing.tipo;
-        const cleanConcept = String(data.concepto ?? existing.concepto ?? '').trim();
-        if (!cleanConcept) {
-            throw new Error('Ingresa una descripción o concepto para el movimiento.');
-        }
+        const nextCategoria = data.categoria ?? existing.categoria;
+        const rawConcept = data.concepto !== undefined ? String(data.concepto || '').trim() : String(existing.concepto || '').trim();
+        const cleanConcept = rawConcept || getCategoryMeta(nextCategoria, tipo).label;
 
         const moneda = (data.moneda ?? existing.moneda) === 'BS' ? 'BS' : 'USD';
         const monto =
