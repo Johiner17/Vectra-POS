@@ -1,6 +1,7 @@
 import { db } from './db.js';
 
 const MIGRATION_KEY = 'products_migrated_v1';
+const POS_ORDER_KEY = 'pos_catalog_order';
 
 /**
  * Normaliza un objeto de producto al formato almacenado en IndexedDB.
@@ -148,6 +149,98 @@ export const productRepository = {
                 p.nombre.toLowerCase().includes(q) ||
                 (p.codigo_barras && p.codigo_barras.toLowerCase().includes(q))
         );
+    },
+
+    /**
+     * Devuelve el catálogo del POS ordenado por:
+     * 1. Orden manual guardado por el usuario (si mode === 'custom'), o
+     * 2. Automáticamente por productos más vendidos (y alfabético como desempate).
+     */
+    async getPosCatalog(query = '') {
+        await ensureSeededFromBackend();
+
+        const [allProducts, orderRow, allSales, allSaleItems] = await Promise.all([
+            db.products.toArray(),
+            db.settings.get(POS_ORDER_KEY),
+            db.sales.toArray(),
+            db.saleItems.toArray(),
+        ]);
+
+        const active = allProducts.filter((p) => p.activo !== 0);
+
+        // Calcular unidades vendidas por producto (ventas completadas)
+        const completedSaleIds = new Set(
+            allSales.filter((s) => s.estado === 'completada').map((s) => Number(s.id))
+        );
+        const soldCountByProduct = new Map();
+        for (const item of allSaleItems) {
+            if (!completedSaleIds.has(Number(item.venta_id))) continue;
+            const pid = Number(item.producto_id);
+            soldCountByProduct.set(pid, (soldCountByProduct.get(pid) || 0) + Number(item.cantidad || 0));
+        }
+
+        const sortAutoTop = (a, b) => {
+            const soldA = soldCountByProduct.get(Number(a.id)) || 0;
+            const soldB = soldCountByProduct.get(Number(b.id)) || 0;
+            if (soldB !== soldA) return soldB - soldA;
+            return a.nombre.localeCompare(b.nombre, 'es');
+        };
+
+        const orderCfg = orderRow?.valor;
+        let ordered;
+        let mode = 'auto_top';
+
+        if (orderCfg?.mode === 'custom' && Array.isArray(orderCfg.customOrder) && orderCfg.customOrder.length > 0) {
+            mode = 'custom';
+            const rankMap = new Map(orderCfg.customOrder.map((id, idx) => [Number(id), idx]));
+            ordered = [...active].sort((a, b) => {
+                const idxA = rankMap.has(Number(a.id)) ? rankMap.get(Number(a.id)) : Number.MAX_SAFE_INTEGER;
+                const idxB = rankMap.has(Number(b.id)) ? rankMap.get(Number(b.id)) : Number.MAX_SAFE_INTEGER;
+                if (idxA !== idxB) return idxA - idxB;
+                return sortAutoTop(a, b);
+            });
+        } else {
+            ordered = [...active].sort(sortAutoTop);
+        }
+
+        const q = String(query || '').trim().toLowerCase();
+        const filtered = q
+            ? ordered.filter(
+                  (p) =>
+                      p.nombre.toLowerCase().includes(q) ||
+                      (p.codigo_barras && p.codigo_barras.toLowerCase().includes(q))
+              )
+            : ordered;
+
+        return {
+            items: filtered,
+            mode,
+            soldCountByProduct,
+        };
+    },
+
+    async savePosCatalogOrder(productIds) {
+        const cleanIds = Array.from(new Set((productIds || []).map((id) => Number(id)).filter(Boolean)));
+        await db.settings.put({
+            clave: POS_ORDER_KEY,
+            valor: {
+                mode: 'custom',
+                customOrder: cleanIds,
+            },
+            updated_at: new Date().toISOString(),
+        });
+        return cleanIds;
+    },
+
+    async resetPosCatalogOrder() {
+        await db.settings.put({
+            clave: POS_ORDER_KEY,
+            valor: {
+                mode: 'auto_top',
+                customOrder: [],
+            },
+            updated_at: new Date().toISOString(),
+        });
     },
 
     /**

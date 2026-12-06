@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, Plus, Minus, Trash2, ShoppingCart, X, Package, Tag, Coffee, Box, Star, AlertTriangle, Clock, ChevronRight } from 'lucide-react';
+import { Search, Plus, Minus, Trash2, ShoppingCart, X, Package, Tag, Coffee, Box, Star, AlertTriangle, Clock, ChevronRight, ChevronLeft, GripVertical, Sparkles, ArrowUpToLine, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 import CheckoutModal from '../components/CheckoutModal';
 import { productRepository } from '../services/productRepository';
@@ -24,6 +24,16 @@ const POS = () => {
     const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
     const [tasaBcv, setTasaBcv] = useState(0);
     const [rateInfo, setRateInfo] = useState(null);
+    const [catalogOrderMode, setCatalogOrderMode] = useState('auto_top');
+    const [isReorderMode, setIsReorderMode] = useState(false);
+    const [draggingProductId, setDraggingProductId] = useState(null);
+    const [pressingProductId, setPressingProductId] = useState(null);
+    const [contextMenu, setContextMenu] = useState(null);
+    const longPressTimerRef = useRef(null);
+    const pressFeedbackTimerRef = useRef(null);
+    const touchStartPosRef = useRef(null);
+    const justEnteredReorderRef = useRef(false);
+    const productsRef = useRef([]);
     const [posConfig, setPosConfig] = useState({ 
         icon: 'ShoppingCart', 
         bg: '#eff6ff', 
@@ -32,6 +42,24 @@ const POS = () => {
         image: ''
     });
     const searchRef = useRef(null);
+
+    useEffect(() => {
+        productsRef.current = products;
+    }, [products]);
+
+    useEffect(() => {
+        if (!contextMenu) return;
+        const closeMenu = () => setContextMenu(null);
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') setContextMenu(null);
+        };
+        window.addEventListener('click', closeMenu);
+        window.addEventListener('keydown', onKeyDown);
+        return () => {
+            window.removeEventListener('click', closeMenu);
+            window.removeEventListener('keydown', onKeyDown);
+        };
+    }, [contextMenu]);
 
     useEffect(() => {
         fetchProducts('');
@@ -75,14 +103,167 @@ const POS = () => {
     const fetchProducts = async (query) => {
         setLoading(true);
         try {
-            const items = await productRepository.search(query);
+            const { items, mode } = await productRepository.getPosCatalog(query);
             setProducts(items);
+            setCatalogOrderMode(mode);
         } catch (error) {
             console.error(error);
             toast.error('Error cargando productos locales');
         } finally {
             setLoading(false);
         }
+    };
+
+    const moveProductInList = (list, fromId, toId) => {
+        const fromIdx = list.findIndex((p) => Number(p.id) === Number(fromId));
+        const toIdx = list.findIndex((p) => Number(p.id) === Number(toId));
+        if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return list;
+        const next = [...list];
+        const [moved] = next.splice(fromIdx, 1);
+        next.splice(toIdx, 0, moved);
+        return next;
+    };
+
+    const persistCurrentOrder = async (orderedList) => {
+        try {
+            await productRepository.savePosCatalogOrder((orderedList || productsRef.current).map((p) => p.id));
+            setCatalogOrderMode('custom');
+        } catch (err) {
+            console.error('Error guardando orden del catálogo:', err);
+        }
+    };
+
+    const enterReorderMode = async () => {
+        setContextMenu(null);
+        if (searchTerm.trim()) {
+            setSearchTerm('');
+            const { items } = await productRepository.getPosCatalog('');
+            setProducts(items);
+            productsRef.current = items;
+        }
+        setIsReorderMode(true);
+    };
+
+    const handleMoveToTop = async (product) => {
+        setContextMenu(null);
+        const { items } = await productRepository.getPosCatalog('');
+        const targetIdx = items.findIndex((p) => Number(p.id) === Number(product.id));
+        if (targetIdx > 0) {
+            const next = [...items];
+            const [moved] = next.splice(targetIdx, 1);
+            next.unshift(moved);
+            await persistCurrentOrder(next);
+            if (!searchTerm.trim()) {
+                setProducts(next);
+            } else {
+                await fetchProducts(searchTerm);
+            }
+        }
+        toast.success(`"${product.nombre}" movido al inicio`);
+    };
+
+    const handleResetToBestSellers = async () => {
+        setContextMenu(null);
+        await productRepository.resetPosCatalogOrder();
+        await fetchProducts(searchTerm);
+        toast.success('Catálogo ordenado por más vendidos');
+    };
+
+    const handleMoveStep = async (productId, delta) => {
+        const idx = products.findIndex((p) => Number(p.id) === Number(productId));
+        const nextIdx = idx + delta;
+        if (idx === -1 || nextIdx < 0 || nextIdx >= products.length) return;
+        const next = [...products];
+        const [moved] = next.splice(idx, 1);
+        next.splice(nextIdx, 0, moved);
+        setProducts(next);
+        await persistCurrentOrder(next);
+    };
+
+    const clearLongPressTimers = () => {
+        if (longPressTimerRef.current) {
+            clearTimeout(longPressTimerRef.current);
+            longPressTimerRef.current = null;
+        }
+        if (pressFeedbackTimerRef.current) {
+            clearTimeout(pressFeedbackTimerRef.current);
+            pressFeedbackTimerRef.current = null;
+        }
+        setPressingProductId(null);
+    };
+
+    const handleCardTouchStart = (e, product) => {
+        const touch = e.touches?.[0];
+        if (!touch) return;
+        touchStartPosRef.current = { x: touch.clientX, y: touch.clientY };
+
+        if (isReorderMode) {
+            return;
+        }
+
+        clearLongPressTimers();
+        pressFeedbackTimerRef.current = setTimeout(() => {
+            setPressingProductId(product.id);
+        }, 450);
+
+        // Mantener presionado ~2.8 segundos para activar Modo Reordenar en teléfono
+        longPressTimerRef.current = setTimeout(async () => {
+            clearLongPressTimers();
+            justEnteredReorderRef.current = true;
+            if (navigator.vibrate) navigator.vibrate(45);
+            await enterReorderMode();
+            toast('Modo reordenar activo · Arrastra o usa las flechas', { icon: '↕️', duration: 3500 });
+            setTimeout(() => {
+                justEnteredReorderRef.current = false;
+            }, 450);
+        }, 2800);
+    };
+
+    const handleCardTouchMove = (e) => {
+        const touch = e.touches?.[0];
+        if (!touch) return;
+
+        if (!isReorderMode) {
+            if (touchStartPosRef.current && longPressTimerRef.current) {
+                const dx = touch.clientX - touchStartPosRef.current.x;
+                const dy = touch.clientY - touchStartPosRef.current.y;
+                if (Math.hypot(dx, dy) > 12) {
+                    clearLongPressTimers();
+                }
+            }
+            return;
+        }
+
+        if (draggingProductId !== null) {
+            e.preventDefault();
+            const el = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('[data-reorder-id]');
+            const targetId = el ? Number(el.getAttribute('data-reorder-id')) : null;
+            if (targetId && targetId !== Number(draggingProductId)) {
+                setProducts((prev) => moveProductInList(prev, draggingProductId, targetId));
+            }
+        }
+    };
+
+    const handleCardTouchEnd = async () => {
+        clearLongPressTimers();
+        if (isReorderMode && draggingProductId !== null) {
+            setDraggingProductId(null);
+            await persistCurrentOrder(productsRef.current);
+        }
+    };
+
+    const handleCardContextMenu = (e, product) => {
+        if (isMobile) {
+            // Evitar menú nativo del navegador durante pulsación larga en teléfono
+            e.preventDefault();
+            return;
+        }
+        e.preventDefault();
+        setContextMenu({
+            x: Math.min(e.clientX, window.innerWidth - 235),
+            y: Math.min(e.clientY, window.innerHeight - 175),
+            product,
+        });
     };
 
     const handleSearch = (e) => {
@@ -616,14 +797,58 @@ const POS = () => {
                 </form>
 
                 {/* Encabezado de catálogo */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 0.125rem' }}>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.05em', color: '#64748b', textTransform: 'uppercase' }}>
-                        Catálogo ({products.length} {products.length === 1 ? 'item' : 'items'})
-                    </span>
-                    <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
-                        Toque para agregar
-                    </span>
-                </div>
+                {isReorderMode ? (
+                    <div style={{
+                        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                        flexWrap: 'wrap', gap: '0.5rem',
+                        padding: '0.55rem 0.75rem', borderRadius: '0.75rem',
+                        backgroundColor: '#eff6ff', border: '1px solid #bfdbfe',
+                    }}>
+                        <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#1d4ed8', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                            <GripVertical size={15} />
+                            Modo reordenar · Arrastra las tarjetas o usa ‹ ›
+                        </span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                            <button
+                                type="button"
+                                onClick={handleResetToBestSellers}
+                                style={{
+                                    display: 'inline-flex', alignItems: 'center', gap: '0.3rem',
+                                    padding: '0.35rem 0.65rem', borderRadius: '0.5rem',
+                                    backgroundColor: 'white', border: '1px solid #bfdbfe',
+                                    color: '#1e40af', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer',
+                                }}
+                            >
+                                <Sparkles size={13} /> Más vendidos
+                            </button>
+                            <button
+                                type="button"
+                                onClick={async () => {
+                                    await persistCurrentOrder(productsRef.current);
+                                    setIsReorderMode(false);
+                                    toast.success('Orden del catálogo guardado');
+                                }}
+                                style={{
+                                    display: 'inline-flex', alignItems: 'center', gap: '0.3rem',
+                                    padding: '0.35rem 0.75rem', borderRadius: '0.5rem',
+                                    backgroundColor: '#2563eb', color: 'white',
+                                    fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer',
+                                }}
+                            >
+                                <Check size={13} /> Listo
+                            </button>
+                        </div>
+                    </div>
+                ) : (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 0.125rem', gap: '0.5rem' }}>
+                        <span style={{ fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.05em', color: '#64748b', textTransform: 'uppercase' }}>
+                            Catálogo ({products.length} {products.length === 1 ? 'item' : 'items'})
+                        </span>
+                        <span style={{ fontSize: '0.74rem', color: '#94a3b8', textAlign: 'right' }}>
+                            {catalogOrderMode === 'auto_top' ? 'Más vendidos primero' : 'Orden personalizado'} · {isMobile ? 'Mantén 3s para ordenar' : 'Clic der. para ordenar'}
+                        </span>
+                    </div>
+                )}
 
                 {/* Grid de Productos */}
                 <div className="light-scroll" style={{
@@ -635,34 +860,105 @@ const POS = () => {
                     paddingRight: '0.375rem',
                     paddingBottom: '0.5rem'
                 }}>
-                    {products.map(product => {
+                    {products.map((product, productIndex) => {
                         const qtyInCart = cart.find(i => i.id === product.id)?.quantity || 0;
                         const isOutOfStock = !product.sin_control_stock && product.stock_actual <= 0;
                         const isLowStock = !product.sin_control_stock && !isOutOfStock && product.stock_actual <= product.stock_minimo;
                         const hasPhoto = Boolean(product.imagen || (posConfig.useImage && posConfig.image));
+                        const isDragging = Number(draggingProductId) === Number(product.id);
+                        const isPressing = Number(pressingProductId) === Number(product.id);
 
                         return (
                         <div
                             key={product.id}
-                            onClick={() => addToCart(product)}
+                            data-reorder-id={product.id}
+                            draggable={isReorderMode && !isMobile}
+                            onDragStart={() => {
+                                if (!isReorderMode) return;
+                                setDraggingProductId(product.id);
+                            }}
+                            onDragOver={(e) => {
+                                if (!isReorderMode || draggingProductId === null) return;
+                                e.preventDefault();
+                                if (Number(draggingProductId) !== Number(product.id)) {
+                                    setProducts((prev) => moveProductInList(prev, draggingProductId, product.id));
+                                }
+                            }}
+                            onDragEnd={async () => {
+                                if (!isReorderMode) return;
+                                setDraggingProductId(null);
+                                await persistCurrentOrder(productsRef.current);
+                            }}
+                            onTouchStart={(e) => handleCardTouchStart(e, product)}
+                            onTouchMove={handleCardTouchMove}
+                            onTouchEnd={handleCardTouchEnd}
+                            onTouchCancel={clearLongPressTimers}
+                            onContextMenu={(e) => handleCardContextMenu(e, product)}
+                            onClick={() => {
+                                if (justEnteredReorderRef.current) return;
+                                if (isReorderMode) return;
+                                addToCart(product);
+                            }}
                             style={{
                                 position: 'relative',
                                 backgroundColor: 'white', borderRadius: '1rem',
                                 padding: '0.75rem',
-                                cursor: !isOutOfStock ? 'pointer' : 'not-allowed',
-                                border: qtyInCart > 0 ? '2px solid #2563eb' : '1px solid #e2e8f0',
-                                transition: 'all 0.15s',
-                                opacity: isOutOfStock ? 0.5 : 1,
+                                cursor: isReorderMode ? 'grab' : (!isOutOfStock ? 'pointer' : 'not-allowed'),
+                                border: isDragging
+                                    ? '2px dashed #2563eb'
+                                    : isPressing
+                                        ? '2px solid #f59e0b'
+                                        : isReorderMode
+                                            ? '1.5px solid #93c5fd'
+                                            : qtyInCart > 0
+                                                ? '2px solid #2563eb'
+                                                : '1px solid #e2e8f0',
+                                transition: 'transform 0.15s, border-color 0.15s, box-shadow 0.15s',
+                                transform: isPressing ? 'scale(0.97)' : isDragging ? 'scale(1.02)' : 'scale(1)',
+                                opacity: isDragging ? 0.8 : (!isReorderMode && isOutOfStock) ? 0.5 : 1,
                                 boxShadow: qtyInCart > 0 ? '0 4px 12px rgba(37, 99, 235, 0.12)' : '0 2px 6px rgba(15, 23, 42, 0.04)',
                                 display: 'flex',
                                 flexDirection: 'column',
                                 justifyContent: 'space-between',
+                                userSelect: 'none',
+                                WebkitUserSelect: 'none',
+                                WebkitTouchCallout: 'none',
                             }}
-                            onMouseEnter={e => { if (!isOutOfStock) e.currentTarget.style.borderColor = '#2563eb'; }}
-                            onMouseLeave={e => e.currentTarget.style.borderColor = qtyInCart > 0 ? '#2563eb' : '#e2e8f0'}
+                            onMouseEnter={e => { if (!isReorderMode && !isOutOfStock) e.currentTarget.style.borderColor = '#2563eb'; }}
+                            onMouseLeave={e => { if (!isReorderMode) e.currentTarget.style.borderColor = qtyInCart > 0 ? '#2563eb' : '#e2e8f0'; }}
                         >
+                            {/* Badge de posición y handle de arrastre SOLO en Modo Reordenar */}
+                            {isReorderMode && (
+                                <div
+                                    onTouchStart={(e) => {
+                                        e.stopPropagation();
+                                        setDraggingProductId(product.id);
+                                    }}
+                                    style={{
+                                        position: 'absolute',
+                                        top: '6px',
+                                        left: '6px',
+                                        zIndex: 3,
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '0.2rem',
+                                        padding: '0.2rem 0.45rem',
+                                        borderRadius: '0.5rem',
+                                        backgroundColor: 'rgba(15, 23, 42, 0.82)',
+                                        color: 'white',
+                                        fontSize: '0.7rem',
+                                        fontWeight: 700,
+                                        touchAction: 'none',
+                                        cursor: 'grab',
+                                    }}
+                                >
+                                    <GripVertical size={12} />
+                                    #{productIndex + 1}
+                                </div>
+                            )}
+
                             {/* Badge de cantidad en esquina superior derecha */}
-                            {qtyInCart > 0 && (
+                            {!isReorderMode && qtyInCart > 0 && (
                                 <div style={{
                                     position: 'absolute',
                                     top: '-8px',
@@ -687,19 +983,29 @@ const POS = () => {
 
                             <div>
                                 {/* Ícono / color placeholder u Opcion de Imagen */}
-                                <div style={{
-                                    height: '92px', borderRadius: '0.75rem', marginBottom: '0.625rem',
-                                    backgroundColor: isOutOfStock ? '#f1f5f9' : (hasPhoto ? 'transparent' : posConfig.bg),
-                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                    overflow: 'hidden',
-                                    transition: 'all 0.2s ease',
-                                    border: '1px solid #f1f5f9'
-                                }}>
+                                <div
+                                    onTouchStart={(e) => {
+                                        if (isReorderMode) {
+                                            e.stopPropagation();
+                                            setDraggingProductId(product.id);
+                                        }
+                                    }}
+                                    style={{
+                                        height: '92px', borderRadius: '0.75rem', marginBottom: '0.625rem',
+                                        backgroundColor: isOutOfStock ? '#f1f5f9' : (hasPhoto ? 'transparent' : posConfig.bg),
+                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                        overflow: 'hidden',
+                                        transition: 'all 0.2s ease',
+                                        border: '1px solid #f1f5f9',
+                                        touchAction: isReorderMode ? 'none' : 'auto',
+                                    }}
+                                >
                                     {product.imagen ? (
                                         <img 
                                             src={product.imagen} 
                                             alt={product.nombre} 
-                                            style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                                            draggable={false}
+                                            style={{ width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }} 
                                         />
                                     ) : isOutOfStock ? (
                                         <ProductIcon size={26} color="#cbd5e1" />
@@ -707,7 +1013,8 @@ const POS = () => {
                                         <img 
                                             src={posConfig.image} 
                                             alt={product.nombre} 
-                                            style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                                            draggable={false}
+                                            style={{ width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }} 
                                         />
                                     ) : (
                                         <div style={{
@@ -763,7 +1070,45 @@ const POS = () => {
                                     </span>
                                 )}
 
-                                {qtyInCart > 0 ? (
+                                {isReorderMode ? (
+                                    <div
+                                        onClick={(e) => e.stopPropagation()}
+                                        style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}
+                                    >
+                                        <button
+                                            type="button"
+                                            disabled={productIndex === 0}
+                                            onClick={() => handleMoveStep(product.id, -1)}
+                                            style={{
+                                                width: '26px', height: '26px', borderRadius: '0.45rem',
+                                                backgroundColor: '#f1f5f9',
+                                                color: productIndex === 0 ? '#cbd5e1' : '#334155',
+                                                border: '1px solid #e2e8f0',
+                                                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                cursor: productIndex === 0 ? 'not-allowed' : 'pointer',
+                                            }}
+                                            aria-label="Mover antes"
+                                        >
+                                            <ChevronLeft size={14} />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={productIndex === products.length - 1}
+                                            onClick={() => handleMoveStep(product.id, 1)}
+                                            style={{
+                                                width: '26px', height: '26px', borderRadius: '0.45rem',
+                                                backgroundColor: '#f1f5f9',
+                                                color: productIndex === products.length - 1 ? '#cbd5e1' : '#334155',
+                                                border: '1px solid #e2e8f0',
+                                                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                cursor: productIndex === products.length - 1 ? 'not-allowed' : 'pointer',
+                                            }}
+                                            aria-label="Mover después"
+                                        >
+                                            <ChevronRight size={14} />
+                                        </button>
+                                    </div>
+                                ) : qtyInCart > 0 ? (
                                     <div
                                         onClick={e => e.stopPropagation()}
                                         style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}
@@ -1031,6 +1376,83 @@ const POS = () => {
                         @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
                         @keyframes slideUp { from { opacity: 0; transform: translateY(24px) scale(0.95) } to { opacity: 1; transform: translateY(0) scale(1) } }
                     `}</style>
+                </div>
+            )}
+            {/* Menú contextual clic derecho en PC para reordenar catálogo */}
+            {contextMenu && (
+                <div
+                    onClick={(e) => e.stopPropagation()}
+                    style={{
+                        position: 'fixed',
+                        top: contextMenu.y,
+                        left: contextMenu.x,
+                        zIndex: 9999,
+                        width: '220px',
+                        backgroundColor: 'white',
+                        borderRadius: '0.8rem',
+                        boxShadow: '0 16px 36px -8px rgba(15, 23, 42, 0.25)',
+                        border: '1px solid #e2e8f0',
+                        padding: '0.35rem',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.15rem',
+                    }}
+                >
+                    <div style={{
+                        padding: '0.35rem 0.6rem',
+                        fontSize: '0.7rem',
+                        fontWeight: 700,
+                        color: '#64748b',
+                        borderBottom: '1px solid #f1f5f9',
+                        marginBottom: '0.15rem',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                    }}>
+                        {contextMenu.product.nombre}
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => handleMoveToTop(contextMenu.product)}
+                        style={{
+                            display: 'flex', alignItems: 'center', gap: '0.5rem',
+                            width: '100%', padding: '0.5rem 0.6rem', borderRadius: '0.5rem',
+                            backgroundColor: 'transparent', color: '#0f172a',
+                            fontSize: '0.8rem', fontWeight: 600, textAlign: 'left', cursor: 'pointer',
+                        }}
+                        onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#f1f5f9'; }}
+                        onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+                    >
+                        <ArrowUpToLine size={14} color="#2563eb" /> Mover al inicio (#1)
+                    </button>
+                    <button
+                        type="button"
+                        onClick={enterReorderMode}
+                        style={{
+                            display: 'flex', alignItems: 'center', gap: '0.5rem',
+                            width: '100%', padding: '0.5rem 0.6rem', borderRadius: '0.5rem',
+                            backgroundColor: 'transparent', color: '#0f172a',
+                            fontSize: '0.8rem', fontWeight: 600, textAlign: 'left', cursor: 'pointer',
+                        }}
+                        onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#f1f5f9'; }}
+                        onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+                    >
+                        <GripVertical size={14} color="#475569" /> Reordenar arrastrando
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handleResetToBestSellers}
+                        style={{
+                            display: 'flex', alignItems: 'center', gap: '0.5rem',
+                            width: '100%', padding: '0.5rem 0.6rem', borderRadius: '0.5rem',
+                            backgroundColor: 'transparent', color: '#0f172a',
+                            fontSize: '0.8rem', fontWeight: 600, textAlign: 'left', cursor: 'pointer',
+                        }}
+                        onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#f1f5f9'; }}
+                        onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+                    >
+                        <Sparkles size={14} color="#16a34a" /> Ordenar por más vendidos
+                    </button>
                 </div>
             )}
         </div>
