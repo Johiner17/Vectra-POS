@@ -110,7 +110,7 @@ async function writeToMonthlySubfolder(handle, fileName, content) {
 }
 
 async function buildBackupPayload() {
-    const [products, exchangeRates, sales, saleItems, payments, inventoryMovements, settings] =
+    const [products, exchangeRates, sales, saleItems, payments, inventoryMovements, cashMovements, settings] =
         await Promise.all([
             db.products.toArray(),
             db.exchangeRates.toArray(),
@@ -118,6 +118,7 @@ async function buildBackupPayload() {
             db.saleItems.toArray(),
             db.payments.toArray(),
             db.inventoryMovements.toArray(),
+            db.cashMovements.toArray(),
             db.settings.toArray(),
         ]);
 
@@ -139,6 +140,7 @@ async function buildBackupPayload() {
             saleItems,
             payments,
             inventoryMovements,
+            cashMovements,
             settings,
         },
         customization,
@@ -152,6 +154,7 @@ async function buildBackupPayload() {
             products: products.length,
             sales: sales.length,
             exchangeRates: exchangeRates.length,
+            cashMovements: cashMovements.length,
         },
     };
 }
@@ -281,11 +284,12 @@ export const backupService = {
     },
 
     async getStatus() {
-        const [productsCount, salesCount, ratesCount, movementsCount, lastBackupEntry, directory] = await Promise.all([
+        const [productsCount, salesCount, ratesCount, movementsCount, cashMovementsCount, lastBackupEntry, directory] = await Promise.all([
             db.products.count(),
             db.sales.count(),
             db.exchangeRates.count(),
             db.inventoryMovements.count(),
+            db.cashMovements.count(),
             db.settings.get(LAST_BACKUP_KEY),
             this.getDirectoryStatus(),
         ]);
@@ -309,6 +313,7 @@ export const backupService = {
                 sales: salesCount,
                 exchangeRates: ratesCount,
                 inventoryMovements: movementsCount,
+                cashMovements: cashMovementsCount,
             },
         };
     },
@@ -570,6 +575,7 @@ export const backupService = {
             saleItems = [],
             payments = [],
             inventoryMovements = [],
+            cashMovements = [],
             settings = [],
         } = parsed.tables;
 
@@ -581,6 +587,7 @@ export const backupService = {
             db.saleItems,
             db.payments,
             db.inventoryMovements,
+            db.cashMovements,
             db.settings,
             async () => {
                 await Promise.all([
@@ -590,6 +597,7 @@ export const backupService = {
                     db.saleItems.clear(),
                     db.payments.clear(),
                     db.inventoryMovements.clear(),
+                    db.cashMovements.clear(),
                     db.settings.clear(),
                 ]);
 
@@ -599,6 +607,7 @@ export const backupService = {
                 if (saleItems.length) await db.saleItems.bulkPut(saleItems);
                 if (payments.length) await db.payments.bulkPut(payments);
                 if (inventoryMovements.length) await db.inventoryMovements.bulkPut(inventoryMovements);
+                if (cashMovements.length) await db.cashMovements.bulkPut(cashMovements);
                 if (settings.length) await db.settings.bulkPut(settings);
             }
         );

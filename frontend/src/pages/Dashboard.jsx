@@ -4,7 +4,7 @@ import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
     ResponsiveContainer
 } from 'recharts';
-import { DollarSign, TrendingUp, Package, AlertTriangle, Clock, RefreshCw } from 'lucide-react';
+import { DollarSign, TrendingUp, Package, AlertTriangle, Clock, RefreshCw, Wallet } from 'lucide-react';
 import { saleRepository } from '../services/saleRepository';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { formatBs } from '../utils/formatters';
@@ -67,30 +67,58 @@ const Dashboard = () => {
                         {new Date().toLocaleDateString('es-VE', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
                     </p>
                 </div>
-                <button
-                    onClick={fetchStats}
-                    disabled={loading}
-                    style={{
-                        display: 'flex', alignItems: 'center', gap: '0.5rem',
-                        padding: '0.5rem 1rem', borderRadius: '0.5rem',
-                        border: '1px solid #e2e8f0', backgroundColor: 'white',
-                        cursor: loading ? 'not-allowed' : 'pointer', color: '#64748b',
-                        fontSize: '0.8rem'
-                    }}
-                >
-                    <RefreshCw size={14} style={{ animation: loading ? 'spin 1s linear infinite' : 'none' }} />
-                    {lastUpdate ? `Actualizado: ${formatTime(lastUpdate)}` : 'Actualizar'}
-                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <Link
+                        to="/cash-flow"
+                        style={{
+                            display: 'inline-flex', alignItems: 'center', gap: '0.45rem',
+                            padding: '0.5rem 0.9rem', borderRadius: '0.5rem',
+                            backgroundColor: '#0f172a', color: 'white',
+                            fontSize: '0.8rem', fontWeight: 600, textDecoration: 'none'
+                        }}
+                    >
+                        <Wallet size={14} />
+                        Flujo de Caja
+                    </Link>
+                    <button
+                        onClick={fetchStats}
+                        disabled={loading}
+                        style={{
+                            display: 'flex', alignItems: 'center', gap: '0.5rem',
+                            padding: '0.5rem 1rem', borderRadius: '0.5rem',
+                            border: '1px solid #e2e8f0', backgroundColor: 'white',
+                            cursor: loading ? 'not-allowed' : 'pointer', color: '#64748b',
+                            fontSize: '0.8rem'
+                        }}
+                    >
+                        <RefreshCw size={14} style={{ animation: loading ? 'spin 1s linear infinite' : 'none' }} />
+                        {lastUpdate ? `Actualizado: ${formatTime(lastUpdate)}` : 'Actualizar'}
+                    </button>
+                </div>
             </div>
 
             {/* KPIs */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem' }}>
                 <StatCard
                     title="Ventas Hoy"
                     value={stats ? `$${stats.today.total_usd.toFixed(2)}` : '$0.00'}
                     subtitle={stats ? `${stats.today.count} transacciones` : ''}
                     icon={DollarSign}
                     color="#2563eb"
+                    loading={loading}
+                />
+                <StatCard
+                    title="Ganancia Neta Hoy"
+                    value={stats ? `${stats.today.neto_usd < 0 ? '-' : ''}$${Math.abs(stats.today.neto_usd ?? stats.today.total_usd).toFixed(2)}` : '$0.00'}
+                    subtitle={stats
+                        ? (stats.today.egresos_usd > 0
+                            ? `Gastos: -$${stats.today.egresos_usd.toFixed(2)}`
+                            : stats.today.ingresos_extra_usd > 0
+                                ? `Entradas extra: +$${stats.today.ingresos_extra_usd.toFixed(2)}`
+                                : 'Sin egresos hoy')
+                        : ''}
+                    icon={Wallet}
+                    color={stats && stats.today.neto_usd < 0 ? '#dc2626' : '#16a34a'}
                     loading={loading}
                 />
                 <StatCard

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
     ResponsiveContainer, PieChart, Pie, Cell
@@ -6,7 +7,7 @@ import {
 import { 
     DollarSign, TrendingUp, BarChart3, ArrowUpRight, 
     ArrowDownRight, RefreshCw, ShoppingBag, CreditCard, 
-    Inbox
+    Inbox, Wallet
 } from 'lucide-react';
 import { saleRepository } from '../services/saleRepository';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -31,9 +32,19 @@ const CustomTooltip = ({ active, payload, label, period }) => {
         return (
             <div style={{ backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '0.5rem', padding: '0.75rem', boxShadow: '0 4px 6px rgba(0,0,0,0.1)' }}>
                 <p style={{ fontWeight: 600, marginBottom: '0.25rem', fontSize: '0.8rem', color: '#1e293b' }}>{labelFormatted}</p>
-                <p style={{ color: '#2563eb', fontSize: '0.9rem', fontWeight: 700 }}>${payload[0].value.toFixed(2)} USD</p>
+                <p style={{ color: '#2563eb', fontSize: '0.9rem', fontWeight: 700, margin: 0 }}>Ventas: ${payload[0].value.toFixed(2)} USD</p>
+                {payload[0].payload.egresos > 0 && (
+                    <p style={{ color: '#dc2626', fontSize: '0.8rem', fontWeight: 600, margin: '0.15rem 0 0' }}>
+                        Egresos: -${payload[0].payload.egresos.toFixed(2)} USD
+                    </p>
+                )}
+                {payload[0].payload.neto !== undefined && payload[0].payload.egresos > 0 && (
+                    <p style={{ color: payload[0].payload.neto >= 0 ? '#16a34a' : '#dc2626', fontSize: '0.8rem', fontWeight: 700, margin: '0.15rem 0 0' }}>
+                        Neto real: ${payload[0].payload.neto.toFixed(2)} USD
+                    </p>
+                )}
                 {payload[0].payload.count > 0 && (
-                    <p style={{ color: '#64748b', fontSize: '0.75rem', marginTop: '0.1rem' }}>{payload[0].payload.count} ventas</p>
+                    <p style={{ color: '#64748b', fontSize: '0.75rem', marginTop: '0.15rem', marginBottom: 0 }}>{payload[0].payload.count} ventas</p>
                 )}
             </div>
         );
@@ -206,39 +217,92 @@ const Reports = () => {
             </div>
 
             {/* KPIs */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
                 <StatCard
-                    title="Ingresos en Dólares"
+                    title="Ganancia Neta Real"
+                    value={data?.cash_flow
+                        ? `${data.cash_flow.ganancia_neta_usd < 0 ? '-' : ''}$${Math.abs(data.cash_flow.ganancia_neta_usd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                        : '$0.00'}
+                    subtitle={data?.cash_flow
+                        ? `Margen neto: ${data.cash_flow.margen_neto_pct}% · Bs. ${data.cash_flow.ganancia_neta_bs.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                        : ''}
+                    icon={Wallet}
+                    color={data?.cash_flow?.ganancia_neta_usd < 0 ? '#dc2626' : '#16a34a'}
+                    loading={loading}
+                />
+                <StatCard
+                    title="Ventas Brutas (USD)"
                     value={data ? `$${data.total_usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '$0.00'}
-                    subtitle={data ? `Tasa de cambio: Bs. ${data.rate.toFixed(2)}` : ''}
+                    subtitle={data?.cash_flow?.ingresos_extra_usd > 0
+                        ? `+$${data.cash_flow.ingresos_extra_usd.toFixed(2)} entradas extra`
+                        : (data ? `${data.total_sales_count} facturas · Tasa Bs. ${data.rate.toFixed(2)}` : '')}
                     icon={DollarSign}
                     color="#2563eb"
                     loading={loading}
                 />
                 <StatCard
-                    title="Ingresos en Bolívares"
-                    value={data ? `Bs. ${data.total_bs.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'Bs. 0,00'}
-                    subtitle="Equivalencia en moneda nacional"
-                    icon={TrendingUp}
-                    color="#16a34a"
+                    title="Gastos / Egresos"
+                    value={data?.cash_flow
+                        ? `$${data.cash_flow.egresos_usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                        : '$0.00'}
+                    subtitle={data?.cash_flow
+                        ? `Bs. ${data.cash_flow.egresos_bs.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                        : ''}
+                    icon={ArrowDownRight}
+                    color="#dc2626"
                     loading={loading}
                 />
                 <StatCard
-                    title="Transacciones"
-                    value={data ? data.total_sales_count : '0'}
-                    subtitle="Facturas completadas en el periodo"
-                    icon={ShoppingBag}
+                    title="Ventas en Bolívares"
+                    value={data ? `Bs. ${data.total_bs.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'Bs. 0,00'}
+                    subtitle={data ? `Tasa oficial: Bs. ${data.rate.toFixed(2)}` : ''}
+                    icon={TrendingUp}
                     color="#7c3aed"
                     loading={loading}
                 />
-                <StatCard
-                    title="Tasa Oficial BCV"
-                    value={data ? `Bs. ${data.rate.toFixed(2)}` : 'Bs. 0.00'}
-                    subtitle="Referencia para pagos en Bs."
-                    icon={CreditCard}
-                    color="#f59e0b"
-                    loading={loading}
-                />
+            </div>
+
+            {/* Banner acceso rápido Flujo de Caja */}
+            <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.75rem',
+                flexWrap: 'wrap',
+                padding: '0.85rem 1.1rem',
+                borderRadius: '0.875rem',
+                backgroundColor: 'white',
+                border: '1px solid #e2e8f0',
+                boxShadow: '0 1px 2px rgba(0,0,0,0.04)'
+            }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                    <div style={{
+                        width: '34px', height: '34px', borderRadius: '0.6rem',
+                        backgroundColor: '#eff6ff', color: '#2563eb',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
+                    }}>
+                        <Wallet size={18} />
+                    </div>
+                    <div>
+                        <p style={{ margin: 0, fontSize: '0.85rem', fontWeight: 700, color: '#0f172a' }}>
+                            ¿Compraste ingredientes o pagaste algún gasto?
+                        </p>
+                        <p style={{ margin: '0.1rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+                            Registra entradas y salidas en Flujo de Caja para que tu ganancia neta sea 100% real.
+                        </p>
+                    </div>
+                </div>
+                <Link
+                    to="/cash-flow"
+                    style={{
+                        display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
+                        padding: '0.5rem 0.9rem', borderRadius: '0.55rem',
+                        backgroundColor: '#0f172a', color: 'white',
+                        fontSize: '0.8rem', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap'
+                    }}
+                >
+                    Ir a Flujo de Caja <ArrowUpRight size={14} />
+                </Link>
             </div>
 
             {/* Gráficos de Tendencia y Distribución de Pago */}

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import {
     LayoutDashboard, ShoppingCart, Package, ClipboardList,
-    TrendingUp, Settings, Store, Palette, BarChart3, Menu, X
+    TrendingUp, Settings, Store, Palette, BarChart3, Menu, X, Wallet
 } from 'lucide-react';
 import { settingsRepository } from '../services/settingsRepository';
 import { currencyRepository } from '../services/currencyRepository';
@@ -23,6 +23,7 @@ const navItems = [
     { icon: ShoppingCart,   label: 'Punto de Venta',      path: '/pos' },
     { icon: Package,        label: 'Inventario',           path: '/inventory' },
     { icon: ClipboardList,  label: 'Historial de Ventas',  path: '/sales' },
+    { icon: Wallet,         label: 'Flujo de Caja',        path: '/cash-flow' },
     { icon: BarChart3,      label: 'Reportería',           path: '/reports' },
     { icon: TrendingUp,     label: 'Tasa BCV',             path: '/currency' },
     { icon: Settings,       label: 'Configuración',        path: '/settings' },

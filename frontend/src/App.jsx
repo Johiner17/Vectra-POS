@@ -12,6 +12,7 @@ import Settings from './pages/Settings';
 import Layout from './components/Layout';
 import Customization from './pages/Customization';
 import Reports from './pages/Reports';
+import CashFlow from './pages/CashFlow';
 
 function App() {
     return (
@@ -32,6 +33,7 @@ function App() {
                         <Route path="settings" element={<Settings />} />
                         <Route path="customization" element={<Customization />} />
                         <Route path="reports" element={<Reports />} />
+                        <Route path="cash-flow" element={<CashFlow />} />
                         <Route path="*" element={<Navigate to="/pos" replace />} />
                     </Route>
                 </Routes>

@@ -429,10 +429,11 @@ export const saleRepository = {
         weekAgo.setDate(weekAgo.getDate() - 6);
         const weekAgoStr = toLocalDateKey(weekAgo);
 
-        const [allSales, allItems, allProducts, latestRate] = await Promise.all([
+        const [allSales, allItems, allProducts, allCashMovements, latestRate] = await Promise.all([
             db.sales.toArray(),
             db.saleItems.toArray(),
             db.products.toArray(),
+            db.cashMovements.toArray(),
             currencyRepository.getLatestRate(),
         ]);
 
@@ -441,6 +442,25 @@ export const saleRepository = {
 
         const todayUsdCentavos = todaySales.reduce((acc, s) => acc + Number(s.total_usd_centavos || 0), 0);
         const todayBsCentavos = todaySales.reduce((acc, s) => acc + Number(s.total_bs_centavos || 0), 0);
+
+        const todayMovements = allCashMovements.filter(
+            (m) => toLocalDateKey(m.fecha || m.created_at) === todayStr
+        );
+        let todayIngresosExtraUsdC = 0;
+        let todayIngresosExtraBsC = 0;
+        let todayEgresosUsdC = 0;
+        let todayEgresosBsC = 0;
+        for (const m of todayMovements) {
+            if (m.tipo === 'ingreso') {
+                todayIngresosExtraUsdC += Number(m.monto_usd_centavos || 0);
+                todayIngresosExtraBsC += Number(m.monto_bs_centavos || 0);
+            } else {
+                todayEgresosUsdC += Number(m.monto_usd_centavos || 0);
+                todayEgresosBsC += Number(m.monto_bs_centavos || 0);
+            }
+        }
+        const todayNetoUsdCentavos = todayUsdCentavos + todayIngresosExtraUsdC - todayEgresosUsdC;
+        const todayNetoBsCentavos = todayBsCentavos + todayIngresosExtraBsC - todayEgresosBsC;
 
         const weekSalesMap = new Map();
         const weekSaleIds = new Set();
@@ -517,6 +537,10 @@ export const saleRepository = {
                 count: todaySales.length,
                 total_usd: parseFloat((todayUsdCentavos / 100).toFixed(2)),
                 total_bs: parseFloat((todayBsCentavos / 100).toFixed(2)),
+                ingresos_extra_usd: parseFloat((todayIngresosExtraUsdC / 100).toFixed(2)),
+                egresos_usd: parseFloat((todayEgresosUsdC / 100).toFixed(2)),
+                neto_usd: parseFloat((todayNetoUsdCentavos / 100).toFixed(2)),
+                neto_bs: parseFloat((todayNetoBsCentavos / 100).toFixed(2)),
             },
             week: weekData,
             products: {
@@ -549,17 +573,23 @@ export const saleRepository = {
             startDateStr = `${today.getFullYear()}-01-01`;
         }
 
-        const [allSales, allItems, allPayments, allProducts, latestRate] = await Promise.all([
+        const [allSales, allItems, allPayments, allProducts, allCashMovements, latestRate] = await Promise.all([
             db.sales.toArray(),
             db.saleItems.toArray(),
             db.payments.toArray(),
             db.products.toArray(),
+            db.cashMovements.toArray(),
             currencyRepository.getLatestRate(),
         ]);
 
         const periodSales = allSales.filter((s) => {
             if (s.estado !== 'completada') return false;
             const dk = toLocalDateKey(s.fecha_venta);
+            return period === 'dia' ? dk === todayStr : dk >= startDateStr;
+        });
+
+        const periodMovements = allCashMovements.filter((m) => {
+            const dk = toLocalDateKey(m.fecha || m.created_at);
             return period === 'dia' ? dk === todayStr : dk >= startDateStr;
         });
 
@@ -648,28 +678,55 @@ export const saleRepository = {
             })
             .slice(0, 10);
 
-        // Tendencia agrupada por hora / día / mes
+        // Tendencia agrupada por hora / día / mes (incluye egresos y neto real)
         const trendMap = new Map();
+        const getPunto = (dateInput) => {
+            if (period === 'dia') return toLocalHourKey(dateInput);
+            if (period === 'anio') return toLocalMonthKey(dateInput);
+            return toLocalDateKey(dateInput);
+        };
+
         for (const sale of periodSales) {
-            let punto = '';
-            if (period === 'dia') {
-                punto = toLocalHourKey(sale.fecha_venta);
-            } else if (period === 'anio') {
-                punto = toLocalMonthKey(sale.fecha_venta);
-            } else {
-                punto = toLocalDateKey(sale.fecha_venta);
-            }
-            const prev = trendMap.get(punto) || { punto, total_usd_centavos: 0, count: 0 };
+            const punto = getPunto(sale.fecha_venta);
+            const prev = trendMap.get(punto) || { punto, total_usd_centavos: 0, ingresos_extra_c: 0, egresos_c: 0, count: 0 };
             prev.total_usd_centavos += Number(sale.total_usd_centavos || 0);
             prev.count += 1;
             trendMap.set(punto, prev);
         }
+
+        let ingresosExtraUsdC = 0;
+        let ingresosExtraBsC = 0;
+        let egresosUsdC = 0;
+        let egresosBsC = 0;
+        for (const mov of periodMovements) {
+            const punto = getPunto(mov.fecha || mov.created_at);
+            const prev = trendMap.get(punto) || { punto, total_usd_centavos: 0, ingresos_extra_c: 0, egresos_c: 0, count: 0 };
+            const usdC = Number(mov.monto_usd_centavos || 0);
+            const bsC = Number(mov.monto_bs_centavos || 0);
+            if (mov.tipo === 'ingreso') {
+                ingresosExtraUsdC += usdC;
+                ingresosExtraBsC += bsC;
+                prev.ingresos_extra_c += usdC;
+            } else {
+                egresosUsdC += usdC;
+                egresosBsC += bsC;
+                prev.egresos_c += usdC;
+            }
+            trendMap.set(punto, prev);
+        }
+
+        const totalIngresosUsdC = totalUsdCentavos + ingresosExtraUsdC;
+        const totalIngresosBsC = totalBsCentavos + ingresosExtraBsC;
+        const gananciaNetaUsdC = totalIngresosUsdC - egresosUsdC;
+        const gananciaNetaBsC = totalIngresosBsC - egresosBsC;
 
         const trendFormatted = Array.from(trendMap.values())
             .sort((a, b) => a.punto.localeCompare(b.punto))
             .map((t) => ({
                 punto: t.punto,
                 ventas: parseFloat((t.total_usd_centavos / 100).toFixed(2)),
+                egresos: parseFloat((t.egresos_c / 100).toFixed(2)),
+                neto: parseFloat(((t.total_usd_centavos + t.ingresos_extra_c - t.egresos_c) / 100).toFixed(2)),
                 count: t.count,
             }));
 
@@ -678,6 +735,18 @@ export const saleRepository = {
             total_sales_count: periodSales.length,
             total_usd: parseFloat((totalUsdCentavos / 100).toFixed(2)),
             total_bs: parseFloat((totalBsCentavos / 100).toFixed(2)),
+            cash_flow: {
+                ingresos_extra_usd: parseFloat((ingresosExtraUsdC / 100).toFixed(2)),
+                ingresos_extra_bs: parseFloat((ingresosExtraBsC / 100).toFixed(2)),
+                egresos_usd: parseFloat((egresosUsdC / 100).toFixed(2)),
+                egresos_bs: parseFloat((egresosBsC / 100).toFixed(2)),
+                ganancia_neta_usd: parseFloat((gananciaNetaUsdC / 100).toFixed(2)),
+                ganancia_neta_bs: parseFloat((gananciaNetaBsC / 100).toFixed(2)),
+                margen_neto_pct:
+                    totalIngresosUsdC > 0
+                        ? parseFloat(((gananciaNetaUsdC / totalIngresosUsdC) * 100).toFixed(1))
+                        : 0,
+            },
             rate: Number(latestRate?.tasa || 0),
             payments: paymentsFormatted,
             top_products: topProducts,

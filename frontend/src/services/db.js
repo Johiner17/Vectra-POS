@@ -56,4 +56,17 @@ db.version(4).stores({
     localHandles: '&key'
 });
 
+// v5: Tabla de movimientos de flujo de caja (ingresos y egresos/gastos del negocio)
+db.version(5).stores({
+    products: '++id, codigo_barras, nombre, activo',
+    exchangeRates: '++id, &fecha, fuente',
+    sales: '++id, &numero_factura, fecha_venta, estado, tasa_bcv_usada',
+    saleItems: '++id, venta_id, producto_id, nombre_producto',
+    payments: '++id, venta_id, tipo_pago, moneda',
+    settings: '&clave',
+    inventoryMovements: '++id, producto_id, tipo_movimiento, fecha_movimiento',
+    localHandles: '&key',
+    cashMovements: '++id, tipo, categoria, moneda, metodo_pago, fecha'
+});
+
 export default db;
