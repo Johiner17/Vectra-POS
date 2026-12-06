@@ -3,76 +3,290 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Generador de Licencias — Vectra POS (Uso Interno)</title>
+  <title>Generador de Licencias v2 — Vectra POS (Uso Interno)</title>
   <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
     body {
       margin: 0; min-height: 100vh;
       background: linear-gradient(135deg, #0f172a, #1e293b);
       display: flex; align-items: center; justify-content: center; padding: 1.25rem;
+      color: #0f172a;
     }
     .card {
-      width: 100%; max-width: 440px; background: #fff; border-radius: 1rem;
-      padding: 2rem; box-shadow: 0 25px 60px rgba(0,0,0,0.35);
+      width: 100%; max-width: 490px; background: #fff; border-radius: 1.15rem;
+      padding: 1.75rem; box-shadow: 0 25px 60px rgba(0,0,0,0.38);
     }
-    h1 { margin: 0 0 0.25rem; font-size: 1.35rem; color: #0f172a; }
-    p.sub { margin: 0 0 1.5rem; font-size: 0.85rem; color: #64748b; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; margin-bottom: 1.1rem; }
+    h1 { margin: 0 0 0.2rem; font-size: 1.3rem; color: #0f172a; }
+    p.sub { margin: 0; font-size: 0.82rem; color: #64748b; }
+    .badge-v2 {
+      font-size: 0.7rem; font-weight: 800; padding: 0.25rem 0.55rem; border-radius: 999px;
+      background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; white-space: nowrap;
+    }
+    .tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem;
+      background: #f1f5f9; padding: 0.3rem; border-radius: 0.65rem; margin-bottom: 1.25rem;
+    }
+    .tab-btn {
+      padding: 0.5rem; border: none; border-radius: 0.45rem; font-size: 0.84rem;
+      font-weight: 700; cursor: pointer; background: transparent; color: #64748b;
+    }
+    .tab-btn.active { background: #fff; color: #0f172a; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
     label { display: block; font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 0.35rem; }
     input, select {
-      width: 100%; padding: 0.7rem; border: 1.5px solid #cbd5e1; border-radius: 0.5rem;
-      font-size: 0.95rem; margin-bottom: 1rem;
+      width: 100%; padding: 0.7rem 0.8rem; border: 1.5px solid #cbd5e1; border-radius: 0.55rem;
+      font-size: 0.92rem; margin-bottom: 0.95rem; background: #fff; color: #0f172a;
     }
-    button {
+    input:focus, select:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
+    .primary-btn {
       width: 100%; padding: 0.85rem; border: none; border-radius: 0.65rem;
       background: #2563eb; color: #fff; font-weight: 700; font-size: 0.95rem; cursor: pointer;
+      transition: background 0.15s;
     }
-    button:hover { background: #1d4ed8; }
+    .primary-btn:hover { background: #1d4ed8; }
     .result {
-      margin-top: 1.25rem; padding: 1rem; border-radius: 0.75rem;
+      margin-top: 1.15rem; padding: 1rem; border-radius: 0.75rem;
       background: #f0fdf4; border: 1px solid #bbf7d0; display: none;
     }
-    .code {
-      font-family: monospace; font-size: 1.15rem; font-weight: 800;
-      color: #166534; word-break: break-all; margin: 0.4rem 0;
+    .result.error { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+    .meta-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem 0.75rem;
+      font-size: 0.8rem; color: #334155; margin-top: 0.45rem;
     }
-    .copy-btn { background: #16a34a; margin-top: 0.5rem; padding: 0.5rem; font-size: 0.85rem; }
+    .code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.05rem; font-weight: 800;
+      color: #166534; word-break: break-all; margin: 0.65rem 0 0.25rem;
+      background: #fff; padding: 0.65rem 0.75rem; border-radius: 0.5rem; border: 1px dashed #86efac;
+      text-align: center; letter-spacing: 0.04em;
+    }
+    .actions-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.65rem; }
+    .copy-btn {
+      padding: 0.6rem; border: none; border-radius: 0.55rem; font-weight: 700; font-size: 0.82rem;
+      cursor: pointer; background: #16a34a; color: #fff;
+    }
+    .copy-btn:hover { background: #15803d; }
+    .regen-btn {
+      padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 0.55rem; font-weight: 700; font-size: 0.82rem;
+      cursor: pointer; background: #fff; color: #334155;
+    }
+    .regen-btn:hover { background: #f8fafc; }
+    .history-box { margin-top: 1.35rem; border-top: 1px solid #e2e8f0; padding-top: 1rem; }
+    .history-hdr {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.78rem; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 0.5rem;
+    }
+    .clear-link { background: none; border: none; color: #94a3b8; font-size: 0.75rem; cursor: pointer; text-decoration: underline; }
+    .history-list { display: flex; flex-direction: column; gap: 0.45rem; max-height: 190px; overflow-y: auto; }
+    .hist-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;
+      padding: 0.5rem 0.65rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 0.5rem;
+      font-size: 0.78rem;
+    }
+    .hist-code { font-family: monospace; font-weight: 700; color: #0f172a; font-size: 0.74rem; }
+    .mini-copy {
+      border: 1px solid #cbd5e1; background: #fff; border-radius: 0.4rem;
+      padding: 0.25rem 0.5rem; font-size: 0.72rem; font-weight: 600; cursor: pointer; flex-shrink: 0;
+    }
   </style>
 </head>
 <body>
   <div class="card">
-    <h1>Generador de Licencias</h1>
-    <p class="sub">Uso exclusivo del administrador de Vectra POS (no subir a internet)</p>
-
-    <label for="biz">Nombre exacto del negocio</label>
-    <input id="biz" type="text" placeholder="Ej: Puesto de Sopas El Sabor" />
-
-    <label for="tipo">Vigencia</label>
-    <select id="tipo" onchange="toggleFecha()">
-      <option value="PERM">Permanente (sin vencimiento)</option>
-      <option value="DATE">Con fecha de vencimiento</option>
-    </select>
-
-    <div id="fechaBox" style="display:none;">
-      <label for="fecha">Vence el:</label>
-      <input id="fecha" type="date" />
+    <div class="header">
+      <div>
+        <h1>Generador de Licencias</h1>
+        <p class="sub">Uso exclusivo interno — Vectra POS (no subir a internet)</p>
+      </div>
+      <span class="badge-v2">Seguridad v2</span>
     </div>
 
-    <button onclick="generar()">Generar Código</button>
+    <div class="tabs">
+      <button id="tabGen" class="tab-btn active" onclick="switchTab('gen')">Generar Licencia</button>
+      <button id="tabVer" class="tab-btn" onclick="switchTab('ver')">Inspeccionar Código</button>
+    </div>
 
-    <div id="result" class="result">
-      <div style="font-size:0.8rem;color:#15803d;font-weight:600;">Credenciales para enviar al cliente:</div>
-      <div id="resBiz" style="font-size:0.85rem;color:#334155;margin-top:0.35rem;"></div>
-      <div id="resCode" class="code"></div>
-      <button class="copy-btn" onclick="copiar()">Copiar mensaje para WhatsApp</button>
+    <!-- PANEL GENERADOR -->
+    <div id="panelGen">
+      <label for="biz">Nombre exacto del negocio</label>
+      <input id="biz" type="text" placeholder="Ej: Puesto de Sopas El Sabor" />
+
+      <label for="preset">Vigencia / Plan</label>
+      <select id="preset" onchange="toggleFecha()">
+        <option value="TRIAL_7">Prueba — 7 días</option>
+        <option value="TRIAL_15">Prueba — 15 días</option>
+        <option value="TRIAL_30" selected>Prueba — 1 mes (30 días)</option>
+        <option value="PLAN_1M">Mensual — 1 mes</option>
+        <option value="PLAN_3M">Trimestral — 3 meses</option>
+        <option value="PLAN_6M">Semestral — 6 meses</option>
+        <option value="PLAN_1Y">Anual — 1 año</option>
+        <option value="PERM">Permanente (sin vencimiento)</option>
+        <option value="DATE">Fecha específica</option>
+      </select>
+
+      <div id="fechaBox" style="display:none;">
+        <label for="fecha">Vence el:</label>
+        <input id="fecha" type="date" />
+      </div>
+
+      <button class="primary-btn" onclick="generar()">Generar Código Único</button>
+
+      <div id="result" class="result">
+        <div style="font-size:0.8rem;color:#15803d;font-weight:700;">Licencia única generada (código cifrado)</div>
+        <div id="resMeta" class="meta-grid"></div>
+        <div id="resCode" class="code"></div>
+        <div class="actions-row">
+          <button class="copy-btn" onclick="copiar()">Copiar para WhatsApp</button>
+          <button class="regen-btn" onclick="generar()">Generar otro código</button>
+        </div>
+      </div>
+
+      <div class="history-box">
+        <div class="history-hdr">
+          <span>Historial reciente (este navegador)</span>
+          <button class="clear-link" onclick="limpiarHistorial()">Limpiar</button>
+        </div>
+        <div id="historyList" class="history-list"></div>
+      </div>
+    </div>
+
+    <!-- PANEL VERIFICADOR -->
+    <div id="panelVer" style="display:none;">
+      <label for="verBiz">Nombre del negocio</label>
+      <input id="verBiz" type="text" placeholder="Ej: Puesto de Sopas El Sabor" />
+
+      <label for="verCode">Código de licencia v2</label>
+      <input id="verCode" type="text" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" style="font-family:monospace;text-transform:uppercase;" />
+
+      <button class="primary-btn" onclick="verificar()">Inspeccionar / Validar Código</button>
+
+      <div id="verResult" class="result"></div>
     </div>
   </div>
 
   <script>
-    const LICENSE_SECRET = 'VECTRA-POS-VE-2026-SOPA-KEY-94F2';
+    const LICENSE_EPOCH_MS = Date.UTC(2025, 0, 1);
+    const PERM_EXP_DAY = 0xffff;
+    const LICENSE_V2_VERSION = 2;
+    const PLAN_TIMED = 0;
+    const PLAN_PERM = 1;
+    const PLAN_TRIAL = 2;
 
-    function toggleFecha() {
-      document.getElementById('fechaBox').style.display =
-        document.getElementById('tipo').value === 'DATE' ? 'block' : 'none';
+    const B32_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+    const PERM_TABLE = [9, 2, 13, 0, 7, 11, 4, 14, 1, 6, 10, 3, 12, 5, 8];
+
+    const _KA = [
+      0x91, 0x4c, 0xe7, 0x23, 0x5a, 0x8f, 0x19, 0xd4,
+      0x62, 0xb8, 0x0e, 0x77, 0xc3, 0x35, 0xa1, 0x4d,
+      0x86, 0x1f, 0x52, 0xe9, 0x04, 0xbb, 0x73, 0x2c,
+      0xd8, 0x69, 0x3e, 0xf1, 0x48, 0x95, 0x27, 0xc0
+    ];
+    const _KB = [
+      0x37, 0xa2, 0x59, 0x8e, 0x11, 0x64, 0xc7, 0x2b,
+      0x9f, 0x05, 0xe2, 0x38, 0x7d, 0xd1, 0x44, 0x9a,
+      0x20, 0xf3, 0x6b, 0x17, 0x8c, 0x4e, 0xd5, 0x09,
+      0x61, 0xba, 0x83, 0x2f, 0x5c, 0xe4, 0x76, 0x13
+    ];
+
+    const textEncoder = new TextEncoder();
+    const utf8Bytes = (s) => textEncoder.encode(String(s || ''));
+
+    function concatBytes(...arrays) {
+      const total = arrays.reduce((a, b) => a + b.length, 0);
+      const out = new Uint8Array(total);
+      let off = 0;
+      for (const arr of arrays) { out.set(arr, off); off += arr.length; }
+      return out;
+    }
+
+    const SHA_K = new Uint32Array([
+      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+    ]);
+    const SHA_H0 = new Uint32Array([
+      0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+      0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
+    ]);
+
+    function sha256Bytes(input) {
+      const data = input instanceof Uint8Array ? input : utf8Bytes(input);
+      const len = data.length;
+      const totalLen = Math.ceil((len + 9) / 64) * 64;
+      const padded = new Uint8Array(totalLen);
+      padded.set(data);
+      padded[len] = 0x80;
+
+      const bitLen = len * 8;
+      const hi = Math.floor(bitLen / 0x100000000);
+      const lo = bitLen >>> 0;
+      padded[totalLen - 8] = (hi >>> 24) & 0xff;
+      padded[totalLen - 7] = (hi >>> 16) & 0xff;
+      padded[totalLen - 6] = (hi >>> 8) & 0xff;
+      padded[totalLen - 5] = hi & 0xff;
+      padded[totalLen - 4] = (lo >>> 24) & 0xff;
+      padded[totalLen - 3] = (lo >>> 16) & 0xff;
+      padded[totalLen - 2] = (lo >>> 8) & 0xff;
+      padded[totalLen - 1] = lo & 0xff;
+
+      const hash = new Uint32Array(SHA_H0);
+      const w = new Uint32Array(64);
+      const rotr = (v, n) => (v >>> n) | (v << (32 - n));
+
+      for (let off = 0; off < totalLen; off += 64) {
+        for (let i = 0; i < 16; i++) {
+          const j = off + i * 4;
+          w[i] = ((padded[j] << 24) | (padded[j+1] << 16) | (padded[j+2] << 8) | padded[j+3]) >>> 0;
+        }
+        for (let i = 16; i < 64; i++) {
+          const s0 = rotr(w[i-15], 7) ^ rotr(w[i-15], 18) ^ (w[i-15] >>> 3);
+          const s1 = rotr(w[i-2], 17) ^ rotr(w[i-2], 19) ^ (w[i-2] >>> 10);
+          w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+        }
+        let [a,b,c,d,e,f,g,h] = hash;
+        for (let i = 0; i < 64; i++) {
+          const S1 = rotr(e,6) ^ rotr(e,11) ^ rotr(e,25);
+          const ch = (e & f) ^ (~e & g);
+          const t1 = (h + S1 + ch + SHA_K[i] + w[i]) >>> 0;
+          const S0 = rotr(a,2) ^ rotr(a,13) ^ rotr(a,22);
+          const maj = (a & b) ^ (a & c) ^ (b & c);
+          const t2 = (S0 + maj) >>> 0;
+          h = g; g = f; f = e; e = (d + t1) >>> 0;
+          d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+        }
+        hash[0] = (hash[0]+a)>>>0; hash[1] = (hash[1]+b)>>>0; hash[2] = (hash[2]+c)>>>0; hash[3] = (hash[3]+d)>>>0;
+        hash[4] = (hash[4]+e)>>>0; hash[5] = (hash[5]+f)>>>0; hash[6] = (hash[6]+g)>>>0; hash[7] = (hash[7]+h)>>>0;
+      }
+      const out = new Uint8Array(32);
+      for (let i = 0; i < 8; i++) {
+        out[i*4] = (hash[i] >>> 24) & 0xff;
+        out[i*4+1] = (hash[i] >>> 16) & 0xff;
+        out[i*4+2] = (hash[i] >>> 8) & 0xff;
+        out[i*4+3] = hash[i] & 0xff;
+      }
+      return out;
+    }
+
+    function hmacSha256Bytes(keyBytes, msgBytes) {
+      const blockSize = 64;
+      const k = keyBytes.length > blockSize ? sha256Bytes(keyBytes) : keyBytes;
+      const pad = new Uint8Array(blockSize);
+      pad.set(k);
+      const ik = new Uint8Array(blockSize), ok = new Uint8Array(blockSize);
+      for (let i = 0; i < blockSize; i++) { ik[i] = pad[i] ^ 0x36; ok[i] = pad[i] ^ 0x5c; }
+      return sha256Bytes(concatBytes(ok, sha256Bytes(concatBytes(ik, msgBytes))));
+    }
+
+    function getDerivedKeys() {
+      const root = new Uint8Array(32);
+      for (let i = 0; i < 32; i++) root[i] = _KA[i] ^ _KB[i];
+      return {
+        kMac: hmacSha256Bytes(root, utf8Bytes('vectra:v2:auth:2026')),
+        kMask: hmacSha256Bytes(root, utf8Bytes('vectra:v2:obf:2026')),
+      };
     }
 
     function normalizeBusinessName(name) {
@@ -82,87 +296,258 @@
         .replace(/\s+/g, ' ');
     }
 
-    function sha256Hex(ascii) {
-      const rightRotate = (value, amount) => (value >>> amount) | (value << (32 - amount));
-      const maxWord = Math.pow(2, 32);
-      let result = '';
-      const words = [], hash = [], k = [], isComposite = {};
-      let primeCounter = 0;
-      for (let candidate = 2; primeCounter < 64; candidate++) {
-        if (!isComposite[candidate]) {
-          for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
-          hash[primeCounter] = (Math.pow(candidate, 0.5) * maxWord) | 0;
-          k[primeCounter++] = (Math.pow(candidate, 1 / 3) * maxWord) | 0;
-        }
-      }
-      const asciiBitLength = ascii.length * 8;
-      ascii += '\x80';
-      while ((ascii.length % 64) - 56) ascii += '\x00';
-      for (let i = 0; i < ascii.length; i++) {
-        const j = ascii.charCodeAt(i);
-        if (j >> 8) return '';
-        words[i >> 2] |= j << (((3 - i) % 4) * 8);
-      }
-      words[words.length] = (asciiBitLength / maxWord) | 0;
-      words[words.length] = asciiBitLength;
+    function getTodayDayNumber() {
+      const now = new Date();
+      return Math.floor((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - LICENSE_EPOCH_MS) / 86400000);
+    }
 
-      for (let j = 0; j < words.length;) {
-        const w = words.slice(j, (j += 16));
-        const oldHash = hash.slice(0);
-        for (let i = 0; i < 64; i++) {
-          const w15 = w[i - 15], w2 = w[i - 2];
-          const a = hash[0], e = hash[4];
-          const temp1 = hash[7] +
-            (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) +
-            ((e & hash[5]) ^ (~e & hash[6])) + k[i] +
-            (w[i] = i < 16 ? w[i] : (w[i - 16] +
-              (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) +
-              w[i - 7] +
-              (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) | 0);
-          const temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) +
-            ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
-          hash[7] = hash[6]; hash[6] = hash[5]; hash[5] = hash[4];
-          hash[4] = (hash[3] + temp1) | 0;
-          hash[3] = hash[2]; hash[2] = hash[1]; hash[1] = hash[0];
-          hash[0] = (temp1 + temp2) | 0;
-        }
-        for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+    function dayNumberToFormatted(dayNum) {
+      const dt = new Date(LICENSE_EPOCH_MS + dayNum * 86400000);
+      return `${String(dt.getUTCDate()).padStart(2,'0')}/${String(dt.getUTCMonth()+1).padStart(2,'0')}/${dt.getUTCFullYear()}`;
+    }
+
+    function encodeBase32Crockford(bytes) {
+      let buf = 0, bits = 0, out = '';
+      for (let i = 0; i < bytes.length; i++) {
+        buf = (buf << 8) | bytes[i];
+        bits += 8;
+        while (bits >= 5) { bits -= 5; out += B32_ALPHABET[(buf >>> bits) & 31]; }
       }
-      for (let i = 0; i < 8; i++) {
-        for (let j = 3; j + 1; j--) {
-          const b = (hash[i] >> (j * 8)) & 255;
-          result += (b < 16 ? '0' : '') + b.toString(16);
-        }
+      return out.match(/.{1,4}/g).join('-');
+    }
+
+    function decodeBase32Crockford(rawCode) {
+      const cleaned = String(rawCode || '')
+        .trim().toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+      if (cleaned.length !== 24) return null;
+      let buf = 0, bits = 0, idx = 0;
+      const out = new Uint8Array(15);
+      for (let i = 0; i < cleaned.length; i++) {
+        const val = B32_ALPHABET.indexOf(cleaned[i]);
+        if (val === -1) return null;
+        buf = (buf << 5) | val;
+        bits += 5;
+        if (bits >= 8) { bits -= 8; out[idx++] = (buf >>> bits) & 0xff; }
       }
-      return result;
+      return { bytes: out, canonical: cleaned.match(/.{1,4}/g).join('-') };
+    }
+
+    function generateLicenseV2(businessName, planType, expDay) {
+      const issuedDay = getTodayDayNumber();
+      const nonce = new Uint8Array(3);
+      crypto.getRandomValues(nonce);
+
+      const plainMeta = new Uint8Array([
+        ((LICENSE_V2_VERSION & 0x0f) << 4) | (planType & 0x0f),
+        (issuedDay >> 8) & 0xff,
+        issuedDay & 0xff,
+        (expDay >> 8) & 0xff,
+        expDay & 0xff,
+      ]);
+
+      const { kMac, kMask } = getDerivedKeys();
+      const metaMask = hmacSha256Bytes(kMask, concatBytes(utf8Bytes('META'), nonce)).slice(0, 5);
+      const maskedMeta = new Uint8Array(5);
+      for (let i = 0; i < 5; i++) maskedMeta[i] = plainMeta[i] ^ metaMask[i];
+
+      const norm = normalizeBusinessName(businessName);
+      const mac = hmacSha256Bytes(kMac, concatBytes(utf8Bytes(norm), new Uint8Array([0x00]), nonce, plainMeta)).slice(0, 7);
+
+      const nonceMask = hmacSha256Bytes(kMask, concatBytes(utf8Bytes('NONCE'), mac)).slice(0, 3);
+      const obfNonce = new Uint8Array(3);
+      for (let i = 0; i < 3; i++) obfNonce[i] = nonce[i] ^ nonceMask[i];
+
+      const raw = concatBytes(maskedMeta, obfNonce, mac);
+      const permuted = new Uint8Array(15);
+      for (let i = 0; i < 15; i++) permuted[i] = raw[PERM_TABLE[i]];
+
+      return { code: encodeBase32Crockford(permuted), issuedDay, expDay, planType };
+    }
+
+    function inspectLicenseV2(businessName, rawCode) {
+      const decoded = decodeBase32Crockford(rawCode);
+      if (!decoded) return { valid: false, reason: 'Formato inválido (deben ser 24 caracteres).' };
+
+      const raw = new Uint8Array(15);
+      for (let i = 0; i < 15; i++) raw[PERM_TABLE[i]] = decoded.bytes[i];
+
+      const maskedMeta = raw.slice(0, 5);
+      const obfNonce = raw.slice(5, 8);
+      const mac = raw.slice(8, 15);
+      const { kMac, kMask } = getDerivedKeys();
+
+      const nonceMask = hmacSha256Bytes(kMask, concatBytes(utf8Bytes('NONCE'), mac)).slice(0, 3);
+      const nonce = new Uint8Array(3);
+      for (let i = 0; i < 3; i++) nonce[i] = obfNonce[i] ^ nonceMask[i];
+
+      const metaMask = hmacSha256Bytes(kMask, concatBytes(utf8Bytes('META'), nonce)).slice(0, 5);
+      const plainMeta = new Uint8Array(5);
+      for (let i = 0; i < 5; i++) plainMeta[i] = maskedMeta[i] ^ metaMask[i];
+
+      const norm = normalizeBusinessName(businessName);
+      const expectedMac = hmacSha256Bytes(kMac, concatBytes(utf8Bytes(norm), new Uint8Array([0x00]), nonce, plainMeta)).slice(0, 7);
+      let diff = 0;
+      for (let i = 0; i < 7; i++) diff |= mac[i] ^ expectedMac[i];
+      if (diff !== 0) return { valid: false, reason: 'El código no coincide con este negocio o es inválido.' };
+
+      const version = (plainMeta[0] >> 4) & 0x0f;
+      const planType = plainMeta[0] & 0x0f;
+      const issuedDay = (plainMeta[1] << 8) | plainMeta[2];
+      const expDay = (plainMeta[3] << 8) | plainMeta[4];
+      const today = getTodayDayNumber();
+      const isPerm = planType === PLAN_PERM;
+
+      return {
+        valid: isPerm || today <= expDay,
+        expired: !isPerm && today > expDay,
+        version,
+        planType,
+        issuedAt: dayNumberToFormatted(issuedDay),
+        expiresAt: isPerm ? 'Permanente' : dayNumberToFormatted(expDay),
+        canonical: decoded.canonical,
+      };
+    }
+
+    function switchTab(tab) {
+      document.getElementById('tabGen').classList.toggle('active', tab === 'gen');
+      document.getElementById('tabVer').classList.toggle('active', tab === 'ver');
+      document.getElementById('panelGen').style.display = tab === 'gen' ? 'block' : 'none';
+      document.getElementById('panelVer').style.display = tab === 'ver' ? 'block' : 'none';
+    }
+
+    function toggleFecha() {
+      document.getElementById('fechaBox').style.display =
+        document.getElementById('preset').value === 'DATE' ? 'block' : 'none';
+    }
+
+    function resolvePreset() {
+      const preset = document.getElementById('preset').value;
+      const now = new Date();
+      const target = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+      if (preset === 'PERM') return { planType: PLAN_PERM, expDay: PERM_EXP_DAY, label: 'Permanente' };
+      if (preset === 'TRIAL_7') { target.setUTCDate(target.getUTCDate() + 7); return { planType: PLAN_TRIAL, expDay: Math.floor((target - LICENSE_EPOCH_MS)/86400000), label: 'Prueba (7 días)' }; }
+      if (preset === 'TRIAL_15') { target.setUTCDate(target.getUTCDate() + 15); return { planType: PLAN_TRIAL, expDay: Math.floor((target - LICENSE_EPOCH_MS)/86400000), label: 'Prueba (15 días)' }; }
+      if (preset === 'TRIAL_30') { target.setUTCDate(target.getUTCDate() + 30); return { planType: PLAN_TRIAL, expDay: Math.floor((target - LICENSE_EPOCH_MS)/86400000), label: 'Prueba (30 días)' }; }
+      if (preset === 'PLAN_1M') { target.setUTCMonth(target.getUTCMonth() + 1); return { planType: PLAN_TIMED, expDay: Math.floor((target - LICENSE_EPOCH_MS)/86400000), label: 'Mensual' }; }
+      if (preset === 'PLAN_3M') { target.setUTCMonth(target.getUTCMonth() + 3); return { planType: PLAN_TIMED, expDay: Math.floor((target - LICENSE_EPOCH_MS)/86400000), label: 'Trimestral' }; }
+      if (preset === 'PLAN_6M') { target.setUTCMonth(target.getUTCMonth() + 6); return { planType: PLAN_TIMED, expDay: Math.floor((target - LICENSE_EPOCH_MS)/86400000), label: 'Semestral' }; }
+      if (preset === 'PLAN_1Y') { target.setUTCFullYear(target.getUTCFullYear() + 1); return { planType: PLAN_TIMED, expDay: Math.floor((target - LICENSE_EPOCH_MS)/86400000), label: 'Anual' }; }
+
+      const f = document.getElementById('fecha').value;
+      if (!f) return null;
+      const [y, m, d] = f.split('-').map(Number);
+      const expDay = Math.floor((Date.UTC(y, m - 1, d) - LICENSE_EPOCH_MS) / 86400000);
+      return { planType: PLAN_TIMED, expDay, label: 'Fecha específica' };
     }
 
     let lastMsg = '';
+    const HIST_KEY = 'vectra_gen_history_v2';
+
+    function saveHistory(entry) {
+      try {
+        const list = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
+        list.unshift(entry);
+        localStorage.setItem(HIST_KEY, JSON.stringify(list.slice(0, 12)));
+        renderHistory();
+      } catch {}
+    }
+
+    function renderHistory() {
+      const box = document.getElementById('historyList');
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); } catch {}
+      if (!list.length) {
+        box.innerHTML = '<div style="font-size:0.78rem;color:#94a3b8;">Aún no hay códigos generados aquí.</div>';
+        return;
+      }
+      box.innerHTML = list.map((item, idx) => `
+        <div class="hist-item">
+          <div style="min-width:0;">
+            <div style="font-weight:700;color:#1e293b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(item.biz)} · <span style="color:#64748b;font-weight:500;">${escapeHtml(item.exp)}</span></div>
+            <div class="hist-code">${escapeHtml(item.code)}</div>
+          </div>
+          <button class="mini-copy" onclick="copiarItem(${idx})">Copiar</button>
+        </div>
+      `).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function copiarItem(idx) {
+      try {
+        const list = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
+        const item = list[idx];
+        if (!item) return;
+        const msg = `🔐 *Acceso a Vectra POS*\nNegocio: *${item.biz}*\nVigencia: ${item.exp}\nCódigo: \`${item.code}\``;
+        navigator.clipboard.writeText(msg).then(() => alert('¡Copiado al portapapeles!'));
+      } catch {}
+    }
+
+    function limpiarHistorial() {
+      localStorage.removeItem(HIST_KEY);
+      renderHistory();
+    }
+
     function generar() {
       const biz = document.getElementById('biz').value.trim();
       if (!biz) return alert('Escribe el nombre del negocio');
-      const tipo = document.getElementById('tipo').value;
-      let expPart = 'PERM';
-      if (tipo === 'DATE') {
-        const f = document.getElementById('fecha').value;
-        if (!f) return alert('Selecciona la fecha de vencimiento');
-        expPart = f.replace(/-/g, '');
+      const spec = resolvePreset();
+      if (!spec) return alert('Selecciona la fecha de vencimiento');
+      const today = getTodayDayNumber();
+      if (spec.planType !== PLAN_PERM && spec.expDay < today) {
+        return alert('La fecha de vencimiento no puede ser anterior a hoy');
       }
-      const norm = normalizeBusinessName(biz);
-      const payload = unescape(encodeURIComponent(`${norm}|${expPart}|${LICENSE_SECRET}`));
-      const sig = sha256Hex(payload).slice(0, 8).toUpperCase();
-      const code = `VPOS-${expPart}-${sig}`;
 
-      document.getElementById('resBiz').textContent = `Negocio: ${biz}`;
-      document.getElementById('resCode').textContent = code;
+      const res = generateLicenseV2(biz, spec.planType, spec.expDay);
+      const expText = res.planType === PLAN_PERM ? 'Permanente' : dayNumberToFormatted(res.expDay);
+
+      document.getElementById('resMeta').innerHTML = `
+        <div><strong>Negocio:</strong> ${escapeHtml(biz)}</div>
+        <div><strong>Plan:</strong> ${escapeHtml(spec.label)}</div>
+        <div><strong>Emitida:</strong> ${dayNumberToFormatted(res.issuedDay)}</div>
+        <div><strong>Vigencia:</strong> ${expText}</div>
+      `;
+      document.getElementById('resCode').textContent = res.code;
       document.getElementById('result').style.display = 'block';
 
-      lastMsg = `🔐 *Acceso a Vectra POS*\nNegocio: *${biz}*\nCódigo: \`${code}\``;
+      lastMsg = `🔐 *Acceso a Vectra POS*\nNegocio: *${biz}*\nVigencia: ${expText}\nCódigo: \`${res.code}\``;
+      saveHistory({ biz, exp: expText, code: res.code });
     }
 
     function copiar() {
       navigator.clipboard.writeText(lastMsg).then(() => alert('¡Copiado al portapapeles!'));
     }
+
+    function verificar() {
+      const biz = document.getElementById('verBiz').value.trim();
+      const code = document.getElementById('verCode').value.trim();
+      const out = document.getElementById('verResult');
+      if (!biz || !code) return alert('Ingresa nombre del negocio y código');
+
+      const info = inspectLicenseV2(biz, code);
+      out.style.display = 'block';
+      if (!info.valid && !info.expired) {
+        out.className = 'result error';
+        out.innerHTML = `<strong>Código inválido</strong><div style="font-size:0.84rem;margin-top:0.25rem;">${escapeHtml(info.reason)}</div>`;
+        return;
+      }
+
+      const planLabel = info.planType === PLAN_PERM ? 'Permanente' : info.planType === PLAN_TRIAL ? 'Prueba' : 'Temporal / Renovación';
+      out.className = info.expired ? 'result error' : 'result';
+      out.innerHTML = `
+        <div style="font-weight:700;margin-bottom:0.35rem;">${info.expired ? '⚠️ Licencia Vencida' : '✅ Licencia Válida (v' + info.version + ')'}</div>
+        <div class="meta-grid">
+          <div><strong>Tipo:</strong> ${planLabel}</div>
+          <div><strong>Emitida:</strong> ${info.issuedAt}</div>
+          <div><strong>Vence:</strong> ${info.expiresAt}</div>
+          <div><strong>Estado:</strong> ${info.expired ? 'Vencida' : 'Activa'}</div>
+        </div>
+      `;
+    }
+
+    renderHistory();
   </script>
 </body>
 </html>

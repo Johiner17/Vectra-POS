@@ -198,7 +198,7 @@ const LicenseGate = ({ children }) => {
                                 required
                                 value={code}
                                 onChange={(e) => setCode(e.target.value.toUpperCase())}
-                                placeholder="VPOS-PERM-XXXXXXXX"
+                                placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
                                 autoCapitalize="characters"
                                 spellCheck={false}
                                 style={{

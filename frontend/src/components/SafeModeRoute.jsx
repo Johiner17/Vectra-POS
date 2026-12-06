@@ -329,7 +329,7 @@ const SafeModeRoute = ({ children }) => {
                                 type="text"
                                 value={licenseCode}
                                 onChange={(e) => setLicenseCode(e.target.value)}
-                                placeholder="VPOS-PERM-XXXXXXXX"
+                                placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
                                 required
                                 style={{
                                     width: '100%', padding: '0.6rem 0.75rem', borderRadius: '0.6rem',

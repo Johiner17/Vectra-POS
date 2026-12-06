@@ -243,8 +243,9 @@ export const securityService = {
             throw new Error('No hay una licencia activa válida en este dispositivo.');
         }
 
-        const entered = String(licenseCode || '').trim().toUpperCase();
-        if (entered !== String(saved.code).trim().toUpperCase()) {
+        const entered = licenseService.normalizeLicenseCode(licenseCode);
+        const savedNorm = licenseService.normalizeLicenseCode(saved.code);
+        if (!entered || entered !== savedNorm) {
             throw new Error('El código de licencia ingresado no coincide con el de este comercio.');
         }
 
