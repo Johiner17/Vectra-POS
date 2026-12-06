@@ -355,7 +355,7 @@ const POS = () => {
             </div>
 
             {/* Items del carrito */}
-            <div ref={cartItemsRef} style={{ flex: 1, overflowY: 'auto', padding: '0.75rem', overscrollBehaviorY: 'contain' }}>
+            <div ref={cartItemsRef} className="light-scroll" style={{ flex: 1, overflowY: 'auto', padding: '0.75rem', overscrollBehaviorY: 'contain' }}>
                 {cart.length === 0 ? (
                     <div style={{ textAlign: 'center', padding: '2rem', color: '#cbd5e1' }}>
                         <ShoppingCart size={40} style={{ marginBottom: '0.75rem' }} />
@@ -626,7 +626,7 @@ const POS = () => {
                 </div>
 
                 {/* Grid de Productos */}
-                <div style={{
+                <div className="light-scroll" style={{
                     display: 'grid',
                     gridTemplateColumns: isMobile ? 'repeat(2, minmax(0, 1fr))' : 'repeat(auto-fill, minmax(165px, 1fr))',
                     gap: '0.75rem',

@@ -23,10 +23,10 @@ export const INCOME_CATEGORIES = [
 export const ALL_CASH_CATEGORIES = [...EXPENSE_CATEGORIES, ...INCOME_CATEGORIES];
 
 export const CASH_PAYMENT_METHODS = [
+    { id: 'punto_venta', label: 'Punto de Venta', moneda: 'BS', color: '#2563eb' },
+    { id: 'transferencia_bs', label: 'Pago Móvil', moneda: 'BS', color: '#db2777' },
     { id: 'efectivo_usd', label: 'Efectivo USD', moneda: 'USD', color: '#16a34a' },
     { id: 'efectivo_bs', label: 'Efectivo Bs.', moneda: 'BS', color: '#ca8a04' },
-    { id: 'transferencia_bs', label: 'Pago Móvil', moneda: 'BS', color: '#db2777' },
-    { id: 'punto_venta', label: 'Punto de Venta', moneda: 'BS', color: '#2563eb' },
     { id: 'transferencia_usd', label: 'Binance USDT', moneda: 'USD', color: '#7c3aed' },
 ];
 
@@ -143,10 +143,10 @@ export const cashFlowRepository = {
         categoria,
         concepto,
         notas = '',
-        moneda = 'USD',
+        moneda = 'BS',
         monto,
         tasa_bcv_usada,
-        metodo_pago = 'efectivo_usd',
+        metodo_pago = 'punto_venta',
         fecha,
     }) {
         if (tipo !== 'ingreso' && tipo !== 'egreso') {
@@ -303,8 +303,8 @@ export const cashFlowRepository = {
         for (const mov of periodMovements) {
             const usdC = Number(mov.monto_usd_centavos || 0);
             const bsC = Number(mov.monto_bs_centavos || 0);
-            const origC = Number(mov.monto_original_centavos || 0);
             const channel = channelMap.get(mov.metodo_pago);
+            const channelOrigC = channel ? (channel.moneda === 'BS' ? bsC : usdC) : 0;
 
             if (mov.tipo === 'ingreso') {
                 ingresosExtraUsdCentavos += usdC;
@@ -312,7 +312,7 @@ export const cashFlowRepository = {
                 ingresosCount += 1;
                 if (channel) {
                     channel.entradas_usd_centavos += usdC;
-                    channel.entradas_orig_centavos += origC;
+                    channel.entradas_orig_centavos += channelOrigC;
                 }
             } else {
                 egresosUsdCentavos += usdC;
@@ -320,7 +320,7 @@ export const cashFlowRepository = {
                 egresosCount += 1;
                 if (channel) {
                     channel.salidas_usd_centavos += usdC;
-                    channel.salidas_orig_centavos += origC;
+                    channel.salidas_orig_centavos += channelOrigC;
                 }
 
                 const meta = getCategoryMeta(mov.categoria, 'egreso');

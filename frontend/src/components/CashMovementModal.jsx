@@ -43,6 +43,49 @@ function toLocalDateTimeInputValue(dateInput) {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/**
+ * Formatea un input numérico con separador de miles "." y decimales "," (ej. 1.250,50).
+ */
+function formatAmountInput(rawInput, prevFormatted = '') {
+    let val = String(rawInput ?? '');
+    // Si el usuario presiona "." al final (teclado numérico) y aún no hay coma decimal, convertirlo en ","
+    if (val.endsWith('.') && !prevFormatted.includes(',') && val.length > prevFormatted.length) {
+        val = val.slice(0, -1) + ',';
+    }
+
+    // Limpiar puntos de miles y caracteres no numéricos (conservando la primera coma)
+    val = val.replace(/\./g, '').replace(/[^\d,]/g, '');
+    const commaIdx = val.indexOf(',');
+    const hasComma = commaIdx !== -1;
+
+    let intPart = hasComma ? val.slice(0, commaIdx) : val;
+    const decPart = hasComma ? val.slice(commaIdx + 1).replace(/,/g, '').slice(0, 2) : '';
+
+    if (intPart.length > 1) {
+        intPart = intPart.replace(/^0+/, '') || '0';
+    } else if (intPart === '' && hasComma) {
+        intPart = '0';
+    }
+
+    const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return hasComma ? `${formattedInt},${decPart}` : formattedInt;
+}
+
+function parseFormattedAmount(formatted) {
+    if (!formatted) return 0;
+    const normalized = String(formatted).replace(/\./g, '').replace(',', '.');
+    const num = parseFloat(normalized);
+    return Number.isFinite(num) ? num : 0;
+}
+
+function centavosToFormattedInput(centavos) {
+    const num = Number(centavos || 0) / 100;
+    if (num <= 0) return '';
+    const [intPart, decPart] = num.toFixed(2).split('.');
+    const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return `${formattedInt},${decPart}`;
+}
+
 const QUICK_EXPENSE_CHIPS = ['Compra de ingredientes', 'Mercancía', 'Pago de servicio', 'Transporte / Flete', 'Nómina'];
 const QUICK_INCOME_CHIPS = ['Fondo inicial de caja', 'Cobro de deuda', 'Ingreso adicional', 'Aporte de capital'];
 
@@ -54,12 +97,12 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
     const [categoria, setCategoria] = useState(initialType === 'ingreso' ? 'aporte_caja' : 'ingredientes');
     const [concepto, setConcepto] = useState('');
     const [notas, setNotas] = useState('');
-    const [moneda, setMoneda] = useState('USD');
+    const [moneda, setMoneda] = useState('BS');
     const [monto, setMonto] = useState('');
     const [todayRate, setTodayRate] = useState(currentRate || 0);
     const [tasaBcv, setTasaBcv] = useState('');
     const [showRateEditor, setShowRateEditor] = useState(false);
-    const [metodoPago, setMetodoPago] = useState('efectivo_usd');
+    const [metodoPago, setMetodoPago] = useState('punto_venta');
     const [fechaLocal, setFechaLocal] = useState('');
     const [saving, setSaving] = useState(false);
 
@@ -97,13 +140,13 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
             setCategoria(movement.categoria || (movement.tipo === 'ingreso' ? 'ingreso_extra' : 'otros_egresos'));
             setConcepto(movement.concepto || '');
             setNotas(movement.notas || '');
-            setMoneda(movement.moneda || 'USD');
+            setMoneda(movement.moneda || 'BS');
             setMonto(
                 movement.monto_original_centavos !== undefined
-                    ? String((Number(movement.monto_original_centavos) / 100).toFixed(2))
+                    ? centavosToFormattedInput(movement.monto_original_centavos)
                     : ''
             );
-            setMetodoPago(movement.metodo_pago || 'efectivo_usd');
+            setMetodoPago(movement.metodo_pago || 'punto_venta');
             setFechaLocal(toLocalDateTimeInputValue(movement.fecha || movement.created_at));
         } else {
             const t = initialType === 'ingreso' ? 'ingreso' : 'egreso';
@@ -111,9 +154,9 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
             setCategoria(t === 'ingreso' ? 'aporte_caja' : 'ingredientes');
             setConcepto('');
             setNotas('');
-            setMoneda('USD');
+            setMoneda('BS');
             setMonto('');
-            setMetodoPago('efectivo_usd');
+            setMetodoPago('punto_venta');
             setFechaLocal(toLocalDateTimeInputValue(new Date()));
         }
 
@@ -126,7 +169,7 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
 
     const categories = tipo === 'ingreso' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
     const quickChips = tipo === 'ingreso' ? QUICK_INCOME_CHIPS : QUICK_EXPENSE_CHIPS;
-    const parsedMonto = parseFloat(monto) || 0;
+    const parsedMonto = parseFormattedAmount(monto);
     const effectiveRate = parseFloat(tasaBcv) || todayRate || 0;
     const isUsingTodayRate = todayRate > 0 && Math.abs(effectiveRate - todayRate) < 0.01;
 
@@ -145,11 +188,35 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
         }
     };
 
+    const convertMontoBetweenCurrencies = (fromCur, toCur) => {
+        if (fromCur === toCur || parsedMonto <= 0) return true;
+        if (effectiveRate <= 0) return false;
+        const converted = fromCur === 'USD' ? parsedMonto * effectiveRate : parsedMonto / effectiveRate;
+        setMonto(centavosToFormattedInput(Math.round(converted * 100)));
+        return true;
+    };
+
     const handleCurrencySwitch = (newMoneda) => {
+        if (newMoneda === moneda) return;
+        const ok = convertMontoBetweenCurrencies(moneda, newMoneda);
+        if (!ok) {
+            toast.error('Configura una tasa BCV válida para convertir el monto.');
+            return;
+        }
         setMoneda(newMoneda);
         const currentMethodObj = CASH_PAYMENT_METHODS.find((m) => m.id === metodoPago);
         if (currentMethodObj && currentMethodObj.moneda !== newMoneda) {
-            setMetodoPago(newMoneda === 'BS' ? 'efectivo_bs' : 'efectivo_usd');
+            setMetodoPago(newMoneda === 'BS' ? 'punto_venta' : 'efectivo_usd');
+        }
+    };
+
+    const handleMethodSelect = (method) => {
+        setMetodoPago(method.id);
+        if (method.moneda && method.moneda !== moneda) {
+            const ok = convertMontoBetweenCurrencies(moneda, method.moneda);
+            if (ok) {
+                setMoneda(method.moneda);
+            }
         }
     };
 
@@ -346,12 +413,11 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
                                 {moneda === 'USD' ? '$' : 'Bs.'}
                             </span>
                             <input
-                                type="number"
-                                step="0.01"
-                                min="0.01"
+                                type="text"
+                                inputMode="decimal"
                                 value={monto}
-                                onChange={(e) => setMonto(e.target.value)}
-                                placeholder="0.00"
+                                onChange={(e) => setMonto((prev) => formatAmountInput(e.target.value, prev))}
+                                placeholder="0,00"
                                 required
                                 style={{
                                     width: '100%', border: 'none', outline: 'none',
@@ -544,7 +610,7 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
                                     <button
                                         key={m.id}
                                         type="button"
-                                        onClick={() => setMetodoPago(m.id)}
+                                        onClick={() => handleMethodSelect(m)}
                                         style={{
                                             padding: '0.42rem 0.7rem',
                                             borderRadius: '0.55rem',
