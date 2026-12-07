@@ -442,6 +442,8 @@ export const backupService = {
             method: 'download',
             fileName,
             directoryNotConfigured: this.supportsDirectoryPicker() && !dirAccess.configured,
+            directoryPermissionRequired: Boolean(dirAccess.configured && dirAccess.needsPermission),
+            folderName: dirAccess.needsPermission ? dirAccess.folderName : undefined,
         };
     },
 
@@ -497,8 +499,8 @@ export const backupService = {
         if (!needed) return { downloaded: false, reason: 'already_backed_up_today' };
 
         const res = await this.exportBackup({
-            allowPrompt: true,
-            fallbackWhenPermissionBlocked: false,
+            allowPrompt: false,
+            fallbackWhenPermissionBlocked: true,
         });
 
         if (res.needsPermission) {

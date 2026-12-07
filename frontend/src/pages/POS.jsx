@@ -377,6 +377,7 @@ const POS = () => {
                 return;
             }
         }
+        if (delta > 0) triggerProductVibration();
         setOptionQuantities((prev) => ({ ...prev, [option.nombre]: nextQuantity }));
     };
 
@@ -493,6 +494,11 @@ const POS = () => {
                     toast(`No se encontró "${autoRes.missingFolderName}". Copia descargada normalmente; reconfigura tu carpeta en Ajustes.`, {
                         icon: '⚠️',
                         duration: 6000,
+                    });
+                } else if (autoRes.directoryPermissionRequired) {
+                    toast(`El navegador volvió a pedir acceso a "${autoRes.folderName}". La copia diaria se descargó en Descargas; puedes reactivar el permiso en Ajustes.`, {
+                        icon: '⚠️',
+                        duration: 7000,
                     });
                 } else if (autoRes.method === 'directory') {
                     toast.success(`💾 Copia guardada en ${autoRes.folderName} / ${autoRes.monthFolder}`);

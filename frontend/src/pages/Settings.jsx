@@ -13,6 +13,7 @@ import {
     AUTO_LOCK_OPTIONS,
 } from '../services/securityService';
 import PinSetupModal from '../components/PinSetupModal';
+import { useIsMobile } from '../hooks/useIsMobile';
 
 const SectionHeader = ({ icon: Icon, title, description, isOpen, onToggle }) => (
     <button
@@ -101,6 +102,7 @@ const inputStyle = {
 };
 
 const Settings = () => {
+    const isMobile = useIsMobile();
     const [config, setConfig] = useState({});
     const [originalConfig, setOriginalConfig] = useState({});
     const [loading, setLoading] = useState(true);
@@ -169,13 +171,20 @@ const Settings = () => {
     const handleExportBackup = async () => {
         setBusyBackup(true);
         try {
-            const res = await backupService.exportBackup();
+            const res = await backupService.exportBackup({ fallbackWhenPermissionBlocked: true });
             const status = await backupService.getStatus();
             setBackupStatus(status);
             if (res?.needsPermission) {
                 toast(`Permiso pendiente para la carpeta "${res.folderName}". Acepta el permiso del navegador para guardar allí.`, {
                     icon: '📂',
                     duration: 5000,
+                });
+                return;
+            }
+            if (res?.directoryPermissionRequired) {
+                toast(`El navegador no permitió escribir en "${res.folderName}". La copia se descargó en Descargas; puedes volver a autorizar la carpeta aquí.`, {
+                    icon: '⚠️',
+                    duration: 7000,
                 });
                 return;
             }
@@ -408,14 +417,18 @@ const Settings = () => {
                     onClick={handleSave}
                     disabled={!hasChanges || saving}
                     style={{
+                        position: isMobile ? 'fixed' : 'static',
+                        right: isMobile ? '1rem' : undefined,
+                        bottom: isMobile ? 'calc(76px + env(safe-area-inset-bottom, 0px))' : undefined,
+                        zIndex: isMobile ? 1000 : undefined,
                         display: 'flex',
                         alignItems: 'center',
                         gap: '0.5rem',
-                        padding: '0.625rem 1.25rem',
+                        padding: isMobile ? '0.8rem 1.1rem' : '0.625rem 1.25rem',
                         background: hasChanges ? 'linear-gradient(135deg, #2563eb, #1d4ed8)' : '#cbd5e1',
                         color: hasChanges ? '#fff' : '#64748b',
                         border: 'none',
-                        borderRadius: '0.5rem',
+                        borderRadius: isMobile ? '999px' : '0.5rem',
                         fontWeight: 600,
                         fontSize: '0.875rem',
                         cursor: hasChanges ? 'pointer' : 'not-allowed',
@@ -612,8 +625,14 @@ const Settings = () => {
                                 {backupStatus?.directory?.supported ? (
                                     backupStatus.directory.configured ? (
                                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                                            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
-                                                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.625rem', minWidth: 0, flex: 1 }}>
+                                            <div style={{
+                                                display: 'flex',
+                                                flexDirection: isMobile ? 'column' : 'row',
+                                                alignItems: isMobile ? 'stretch' : 'flex-start',
+                                                justifyContent: 'space-between',
+                                                gap: isMobile ? '0.75rem' : '0.75rem',
+                                            }}>
+                                                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.625rem', minWidth: 0, flex: isMobile ? 'none' : 1 }}>
                                                     <div style={{
                                                         width: '34px', height: '34px', borderRadius: '0.625rem',
                                                         backgroundColor: '#dbeafe', color: '#2563eb',
@@ -623,7 +642,7 @@ const Settings = () => {
                                                     </div>
                                                     <div style={{ minWidth: 0 }}>
                                                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                                                            <span style={{ fontSize: '0.86rem', fontWeight: 700, color: '#0f172a' }}>
+                                                            <span style={{ fontSize: '0.86rem', fontWeight: 700, color: '#0f172a', overflowWrap: 'anywhere' }}>
                                                                 Carpeta fija: {backupStatus.directory.folderName}
                                                             </span>
                                                             <span style={{
@@ -632,33 +651,40 @@ const Settings = () => {
                                                                 backgroundColor: backupStatus.directory.permission === 'granted' ? '#dcfce7' : '#fef3c7',
                                                                 color: backupStatus.directory.permission === 'granted' ? '#15803d' : '#b45309',
                                                             }}>
-                                                                {backupStatus.directory.permission === 'granted' ? 'Activa' : 'Confirmar "Permitir"'}
+                                                                {backupStatus.directory.permission === 'granted' ? 'Permiso activo' : 'Permiso pendiente'}
                                                             </span>
                                                         </div>
                                                         <p style={{ margin: '0.2rem 0 0', fontSize: '0.74rem', color: '#475569', lineHeight: 1.4 }}>
-                                                            Organizado por mes en: <code style={{ fontSize: '0.72rem', backgroundColor: 'rgba(255,255,255,0.8)', padding: '0.1rem 0.35rem', borderRadius: '0.3rem', color: '#1e293b' }}>{backupStatus.directory.folderName}/{backupStatus.directory.currentMonthFolder}/</code>
+                                                            Organizado por mes en: <code style={{ fontSize: '0.72rem', backgroundColor: 'rgba(255,255,255,0.8)', padding: '0.1rem 0.35rem', borderRadius: '0.3rem', color: '#1e293b', overflowWrap: 'anywhere' }}>{backupStatus.directory.folderName}/{backupStatus.directory.currentMonthFolder}/</code>
                                                         </p>
                                                     </div>
                                                 </div>
 
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                                                <div style={{
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: isMobile ? 'flex-start' : 'flex-end',
+                                                    gap: '0.45rem',
+                                                    flexWrap: 'wrap',
+                                                }}>
                                                     {backupStatus.directory.permission !== 'granted' && (
                                                         <button
                                                             type="button"
                                                             onClick={handleGrantFolderPermission}
                                                             disabled={busyBackup}
                                                             style={{
-                                                                padding: '0.4rem 0.7rem',
+                                                                padding: isMobile ? '0.48rem 0.65rem' : '0.4rem 0.7rem',
                                                                 borderRadius: '0.5rem',
                                                                 border: 'none',
                                                                 backgroundColor: '#2563eb',
                                                                 color: 'white',
                                                                 fontSize: '0.75rem',
                                                                 fontWeight: 700,
+                                                                flex: isMobile ? '1 1 auto' : undefined,
                                                                 cursor: busyBackup ? 'not-allowed' : 'pointer',
                                                             }}
                                                         >
-                                                            Activar permiso
+                                                            {isMobile ? 'Permitir acceso' : 'Activar permiso'}
                                                         </button>
                                                     )}
                                                     <button
@@ -666,13 +692,14 @@ const Settings = () => {
                                                         onClick={handleSelectBackupFolder}
                                                         disabled={busyBackup}
                                                         style={{
-                                                            padding: '0.4rem 0.7rem',
+                                                            padding: isMobile ? '0.48rem 0.65rem' : '0.4rem 0.7rem',
                                                             borderRadius: '0.5rem',
                                                             border: '1px solid #bfdbfe',
                                                             backgroundColor: 'white',
                                                             color: '#1d4ed8',
                                                             fontSize: '0.75rem',
                                                             fontWeight: 600,
+                                                            flex: isMobile ? '1 1 auto' : undefined,
                                                             cursor: busyBackup ? 'not-allowed' : 'pointer',
                                                         }}
                                                     >
@@ -684,7 +711,7 @@ const Settings = () => {
                                                         disabled={busyBackup}
                                                         title="Volver a guardar en Descargas"
                                                         style={{
-                                                            padding: '0.4rem 0.55rem',
+                                                            padding: isMobile ? '0.48rem 0.55rem' : '0.4rem 0.55rem',
                                                             borderRadius: '0.5rem',
                                                             border: '1px solid #e2e8f0',
                                                             backgroundColor: 'white',
@@ -692,6 +719,7 @@ const Settings = () => {
                                                             fontSize: '0.75rem',
                                                             fontWeight: 600,
                                                             display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
+                                                            flex: isMobile ? '1 1 auto' : undefined,
                                                             cursor: busyBackup ? 'not-allowed' : 'pointer',
                                                         }}
                                                     >
@@ -699,6 +727,19 @@ const Settings = () => {
                                                     </button>
                                                 </div>
                                             </div>
+                                            {backupStatus.directory.permission !== 'granted' && (
+                                                <p style={{
+                                                    margin: 0,
+                                                    padding: '0.55rem 0.7rem',
+                                                    borderRadius: '0.6rem',
+                                                    backgroundColor: '#fffbeb',
+                                                    color: '#92400e',
+                                                    fontSize: '0.72rem',
+                                                    lineHeight: 1.45,
+                                                }}>
+                                                    El navegador puede volver a solicitar este permiso al reabrir la PWA. Si no está activo, la copia diaria se descargará en Descargas.
+                                                </p>
+                                            )}
                                         </div>
                                     ) : (
                                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.85rem', flexWrap: 'wrap' }}>
