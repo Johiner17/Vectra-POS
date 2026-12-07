@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Plus, Edit2, ArrowRightLeft, History, Search, AlertTriangle, CheckCircle2, ChevronRight, SlidersHorizontal } from 'lucide-react';
+import { Plus, Edit2, Trash2, ArrowRightLeft, History, Search, AlertTriangle, CheckCircle2, ChevronRight, SlidersHorizontal } from 'lucide-react';
 import ProductModal from '../components/ProductModal';
 import StockAdjustmentModal from '../components/StockAdjustmentModal';
 import KardexModal from '../components/KardexModal';
+import DeleteProductModal from '../components/DeleteProductModal';
 import { productRepository } from '../services/productRepository';
 import { currencyRepository } from '../services/currencyRepository';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -21,6 +22,7 @@ const Inventory = () => {
     const [isProductModalOpen, setIsProductModalOpen] = useState(false);
     const [isStockModalOpen, setIsStockModalOpen] = useState(false);
     const [isKardexModalOpen, setIsKardexModalOpen] = useState(false);
+    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
     const [selectedProduct, setSelectedProduct] = useState(null);
 
     // Initial load
@@ -103,6 +105,11 @@ const Inventory = () => {
     const openKardex = (prod) => {
         setSelectedProduct(prod);
         setIsKardexModalOpen(true);
+    };
+
+    const openDelete = (prod) => {
+        setSelectedProduct(prod);
+        setIsDeleteModalOpen(true);
     };
 
     const handleSave = () => {
@@ -395,6 +402,17 @@ const Inventory = () => {
                                         >
                                             <Edit2 size={16} />
                                         </button>
+                                        <button
+                                            onClick={() => openDelete(product)}
+                                            title="Eliminar producto"
+                                            style={{
+                                                width: '36px', height: '36px', borderRadius: '0.625rem',
+                                                backgroundColor: '#fff1f2', color: '#be123c',
+                                                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                            }}
+                                        >
+                                            <Trash2 size={16} />
+                                        </button>
                                     </div>
                                 </div>
                             </div>
@@ -447,6 +465,13 @@ const Inventory = () => {
                 isOpen={isKardexModalOpen}
                 onClose={() => setIsKardexModalOpen(false)}
                 product={selectedProduct}
+            />
+
+            <DeleteProductModal
+                isOpen={isDeleteModalOpen}
+                onClose={() => setIsDeleteModalOpen(false)}
+                product={selectedProduct}
+                onDeleted={handleSave}
             />
         </div>
     );

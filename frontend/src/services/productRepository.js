@@ -310,6 +310,40 @@ export const productRepository = {
     },
 
     /**
+     * Desactiva (elimina lógicamente) un producto del catálogo sin afectar el historial de ventas.
+     */
+    async remove(id) {
+        const numericId = Number(id);
+        const existing = await db.products.get(numericId);
+        if (!existing) {
+            throw new Error('Producto no encontrado en la base local.');
+        }
+
+        const now = new Date().toISOString();
+        await db.transaction('rw', db.products, db.settings, async () => {
+            await db.products.update(numericId, {
+                activo: 0,
+                updated_at: now,
+            });
+
+            const orderRow = await db.settings.get(POS_ORDER_KEY);
+            const customOrder = orderRow?.valor?.customOrder;
+            if (Array.isArray(customOrder) && customOrder.some((pid) => Number(pid) === numericId)) {
+                await db.settings.put({
+                    clave: POS_ORDER_KEY,
+                    valor: {
+                        ...orderRow.valor,
+                        customOrder: customOrder.filter((pid) => Number(pid) !== numericId),
+                    },
+                    updated_at: now,
+                });
+            }
+        });
+
+        return true;
+    },
+
+    /**
      * Registra una entrada, salida o ajuste de inventario en IndexedDB y actualiza el Kardex local.
      */
     async registerStockMovement({ producto_id, type, cantidad, stock_nuevo, costo_unitario_usd, observaciones }) {
