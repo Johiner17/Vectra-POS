@@ -10,11 +10,40 @@ const POS_ORDER_KEY = 'pos_catalog_order';
 function normalizeProduct(raw, existing = null) {
     const now = new Date().toISOString();
     const trimmedCode = typeof raw.codigo_barras === 'string' ? raw.codigo_barras.trim() : '';
+    const rawOptions = raw.opciones ?? existing?.opciones ?? [];
+    if (!Array.isArray(rawOptions)) {
+        throw new Error('Las opciones del producto no son válidas.');
+    }
+
+    const optionNames = new Set();
+    const opciones = rawOptions.map((option) => {
+        const nombre = String(option.nombre || '').trim();
+        const rawPrice = option.precio_venta_usd !== undefined
+            ? Number(option.precio_venta_usd)
+            : Number(option.precio_venta_usd_centavos) / 100;
+
+        if (!nombre || !Number.isFinite(rawPrice) || rawPrice < 0) {
+            throw new Error('Cada opción debe tener un nombre y un precio válido.');
+        }
+
+        const normalizedName = nombre.toLocaleLowerCase('es');
+        if (optionNames.has(normalizedName)) {
+            throw new Error('Las opciones del producto no pueden tener nombres repetidos.');
+        }
+        optionNames.add(normalizedName);
+
+        return {
+            nombre,
+            precio_venta_usd_centavos: Math.round(rawPrice * 100),
+        };
+    });
 
     const hasVentaUsd = raw.precio_venta_usd !== undefined && raw.precio_venta_usd !== '';
     const ventaCentavos = hasVentaUsd
         ? Math.round((parseFloat(raw.precio_venta_usd) || 0) * 100)
-        : Math.round(Number(raw.precio_venta_usd_centavos ?? existing?.precio_venta_usd_centavos ?? 0));
+        : opciones.length > 0
+            ? Math.min(...opciones.map((option) => option.precio_venta_usd_centavos))
+            : Math.round(Number(raw.precio_venta_usd_centavos ?? existing?.precio_venta_usd_centavos ?? 0));
 
     const hasCostoUsd = raw.precio_costo_usd !== undefined && raw.precio_costo_usd !== '';
     const costoCentavos = hasCostoUsd
@@ -28,6 +57,7 @@ function normalizeProduct(raw, existing = null) {
         categoria_id: Number(raw.categoria_id ?? existing?.categoria_id ?? 1),
         precio_venta_usd_centavos: ventaCentavos,
         precio_costo_usd_centavos: costoCentavos,
+        opciones,
         stock_actual: Number(raw.stock_actual ?? existing?.stock_actual ?? 0),
         stock_minimo: Number(raw.stock_minimo ?? existing?.stock_minimo ?? 0),
         sin_control_stock: Boolean(raw.sin_control_stock ?? existing?.sin_control_stock ?? false),

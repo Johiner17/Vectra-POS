@@ -190,7 +190,8 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
             const saleData = await saleRepository.processSale({
                 items: cart.map(item => ({
                     producto_id: item.id,
-                    cantidad: item.quantity
+                    cantidad: item.quantity,
+                    opcion_nombre: item.opcion_nombre || null,
                 })),
                 moneda_venta: isMixto ? 'USD' : method.moneda,
                 pagos,

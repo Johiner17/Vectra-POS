@@ -18,6 +18,7 @@ const POS = () => {
     const cartItemsRef = useRef(null);
     const [products, setProducts] = useState([]);
     const [cart, setCart] = useState([]);
+    const [productForOptions, setProductForOptions] = useState(null);
     const [searchTerm, setSearchTerm] = useState('');
     const [loading, setLoading] = useState(false);
     const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
@@ -279,30 +280,49 @@ const POS = () => {
         return () => clearTimeout(timer);
     }, [searchTerm]);
 
-    const addToCart = (product) => {
+    const addToCart = (product, option = null) => {
+        const options = Array.isArray(product.opciones) ? product.opciones : [];
+        if (options.length > 0 && !option) {
+            setProductForOptions(product);
+            return;
+        }
+
         if (!product.sin_control_stock && product.stock_actual <= 0) {
             toast.error('Sin stock disponible');
             return;
         }
+        const cartKey = `${product.id}:${option ? option.nombre : 'default'}`;
         setCart(prev => {
-            const existing = prev.find(i => i.id === product.id);
-            if (existing) {
-                if (!product.sin_control_stock && existing.quantity >= product.stock_actual) {
-                    toast.error(`Stock máximo: ${product.stock_actual}`);
-                    return prev;
-                }
-                return prev.map(i => i.id === product.id ? { ...i, quantity: i.quantity + 1 } : i);
+            const existing = prev.find(i => i.cartKey === cartKey);
+            const totalProductQuantity = prev
+                .filter((item) => Number(item.id) === Number(product.id))
+                .reduce((total, item) => total + item.quantity, 0);
+            if (!product.sin_control_stock && totalProductQuantity >= product.stock_actual) {
+                toast.error(`Stock máximo: ${product.stock_actual}`);
+                return prev;
             }
-            return [...prev, { ...product, quantity: 1 }];
+            if (existing) {
+                return prev.map(i => i.cartKey === cartKey ? { ...i, quantity: i.quantity + 1 } : i);
+            }
+            return [...prev, {
+                ...product,
+                cartKey,
+                opcion_nombre: option?.nombre || null,
+                precio_venta_usd_centavos: option?.precio_venta_usd_centavos ?? product.precio_venta_usd_centavos,
+                quantity: 1,
+            }];
         });
     };
 
-    const updateQuantity = (id, delta) => {
+    const updateQuantity = (cartKey, delta) => {
         setCart(prev => prev.map(item => {
-            if (item.id !== id) return item;
+            if (item.cartKey !== cartKey) return item;
             const newQty = item.quantity + delta;
             if (newQty <= 0) return null;
-            if (!item.sin_control_stock && newQty > item.stock_actual) {
+            const otherProductQuantity = prev
+                .filter((other) => Number(other.id) === Number(item.id) && other.cartKey !== item.cartKey)
+                .reduce((total, other) => total + other.quantity, 0);
+            if (!item.sin_control_stock && otherProductQuantity + newQty > item.stock_actual) {
                 toast.error(`Stock máximo: ${item.stock_actual}`);
                 return item;
             }
@@ -310,7 +330,13 @@ const POS = () => {
         }).filter(Boolean));
     };
 
-    const removeFromCart = (id) => setCart(prev => prev.filter(i => i.id !== id));
+    const updateProductQuantity = (productId, delta) => {
+        const productLines = cart.filter((item) => Number(item.id) === Number(productId));
+        if (productLines.length === 0) return;
+        updateQuantity(productLines[productLines.length - 1].cartKey, delta);
+    };
+
+    const removeFromCart = (cartKey) => setCart(prev => prev.filter(i => i.cartKey !== cartKey));
 
     const clearCart = () => {
         if (cart.length > 0) setIsClearConfirmOpen(true);
@@ -547,7 +573,7 @@ const POS = () => {
                     const precio = (item.precio_venta_usd_centavos || 0) / 100;
                     const subtotalItem = precio * item.quantity;
                     return (
-                        <div key={item.id} style={{
+                        <div key={item.cartKey} style={{
                             display: 'flex', gap: '0.625rem', alignItems: 'center',
                             padding: '0.625rem', marginBottom: '0.5rem',
                             backgroundColor: '#f8fafc', borderRadius: '0.5rem'
@@ -579,6 +605,11 @@ const POS = () => {
                                 <p style={{ fontSize: isMobile ? '0.9rem' : '0.8rem', fontWeight: 600, color: '#1e293b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                     {item.nombre}
                                 </p>
+                                {item.opcion_nombre && (
+                                    <p style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.1rem' }}>
+                                        {item.opcion_nombre}
+                                    </p>
+                                )}
                                 <p style={{ fontSize: isMobile ? '0.95rem' : '0.75rem', color: '#475569', marginTop: '0.1rem' }}>
                                     ${precio.toFixed(2)} × {item.quantity} = <strong style={{ color: '#1e293b' }}>${subtotalItem.toFixed(2)}</strong>
                                 </p>
@@ -590,20 +621,20 @@ const POS = () => {
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}>
                                 <button
-                                    onClick={() => updateQuantity(item.id, -1)}
+                                    onClick={() => updateQuantity(item.cartKey, -1)}
                                     style={{ width: '28px', height: '28px', borderRadius: '50%', backgroundColor: '#e2e8f0', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                                 >
                                     <Minus size={12} />
                                 </button>
                                 <span style={{ fontSize: '0.875rem', fontWeight: 700, minWidth: '24px', textAlign: 'center' }}>{item.quantity}</span>
                                 <button
-                                    onClick={() => updateQuantity(item.id, 1)}
+                                    onClick={() => updateQuantity(item.cartKey, 1)}
                                     style={{ width: '28px', height: '28px', borderRadius: '50%', backgroundColor: '#e2e8f0', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                                 >
                                     <Plus size={12} />
                                 </button>
                                 <button
-                                    onClick={() => removeFromCart(item.id)}
+                                    onClick={() => removeFromCart(item.cartKey)}
                                     style={{ width: '28px', height: '28px', borderRadius: '50%', backgroundColor: '#fee2e2', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', marginLeft: '0.25rem' }}
                                 >
                                     <X size={12} color="#ef4444" />
@@ -863,7 +894,13 @@ const POS = () => {
                     paddingBottom: '0.5rem'
                 }}>
                     {products.map((product, productIndex) => {
-                        const qtyInCart = cart.find(i => i.id === product.id)?.quantity || 0;
+                        const qtyInCart = cart
+                            .filter((item) => Number(item.id) === Number(product.id))
+                            .reduce((total, item) => total + item.quantity, 0);
+                        const productOptions = Array.isArray(product.opciones) ? product.opciones : [];
+                        const startingPrice = productOptions.length > 0
+                            ? Math.min(...productOptions.map((option) => Number(option.precio_venta_usd_centavos || 0)))
+                            : Number(product.precio_venta_usd_centavos || 0);
                         const isOutOfStock = !product.sin_control_stock && product.stock_actual <= 0;
                         const isLowStock = !product.sin_control_stock && !isOutOfStock && product.stock_actual <= product.stock_minimo;
                         const hasPhoto = Boolean(product.imagen || (posConfig.useImage && posConfig.image));
@@ -1041,11 +1078,12 @@ const POS = () => {
                                     {/* Precio USD + Bs en la misma línea */}
                                     <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '0.35rem', marginBottom: '0.625rem' }}>
                                         <span style={{ fontSize: '1rem', fontWeight: 800, color: '#2563eb' }}>
-                                            ${(product.precio_venta_usd_centavos / 100).toFixed(2)}
+                                            {productOptions.length > 0 ? 'Desde ' : ''}
+                                            ${(startingPrice / 100).toFixed(2)}
                                         </span>
                                         {tasaBcv > 0 && (
                                             <span style={{ fontSize: '0.72rem', fontWeight: 600, color: '#16a34a' }}>
-                                                Bs. {formatBs((product.precio_venta_usd_centavos / 100) * tasaBcv)}
+                                                Bs. {formatBs((startingPrice / 100) * tasaBcv)}
                                             </span>
                                         )}
                                     </div>
@@ -1117,7 +1155,7 @@ const POS = () => {
                                         >
                                             <button
                                                 type="button"
-                                                onClick={() => updateQuantity(product.id, -1)}
+                                                onClick={() => updateProductQuantity(product.id, -1)}
                                                 style={{
                                                     width: '24px', height: '24px', borderRadius: '0.4rem',
                                                     backgroundColor: '#f1f5f9', color: '#334155',
@@ -1133,7 +1171,7 @@ const POS = () => {
                                             </span>
                                             <button
                                                 type="button"
-                                                onClick={() => updateQuantity(product.id, 1)}
+                                                onClick={() => addToCart(product)}
                                                 style={{
                                                     width: '24px', height: '24px', borderRadius: '0.4rem',
                                                     backgroundColor: '#2563eb', color: 'white',
@@ -1263,6 +1301,89 @@ const POS = () => {
             )}
 
             {/* Modal de Cobro */}
+            {productForOptions && (
+                <div
+                    onClick={() => setProductForOptions(null)}
+                    style={{
+                        position: 'fixed', inset: 0, zIndex: 9999,
+                        backgroundColor: 'rgba(15, 23, 42, 0.55)',
+                        backdropFilter: 'blur(4px)',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        padding: '1rem'
+                    }}
+                >
+                    <div
+                        onClick={(event) => event.stopPropagation()}
+                        style={{
+                            width: 'min(420px, 100%)', maxHeight: '85dvh', overflowY: 'auto',
+                            backgroundColor: 'white', borderRadius: '1.25rem', padding: '1.25rem',
+                            boxShadow: '0 25px 60px rgba(0,0,0,0.2)'
+                        }}
+                    >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', marginBottom: '1rem' }}>
+                            <div>
+                                <h3 style={{ margin: 0, color: '#0f172a', fontSize: '1.1rem', fontWeight: 800 }}>
+                                    Elige una opción
+                                </h3>
+                                <p style={{ margin: '0.3rem 0 0', color: '#64748b', fontSize: '0.85rem' }}>
+                                    {productForOptions.nombre}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setProductForOptions(null)}
+                                aria-label="Cerrar opciones"
+                                style={{
+                                    width: '32px', height: '32px', border: 'none', borderRadius: '50%',
+                                    backgroundColor: '#f1f5f9', color: '#475569', cursor: 'pointer',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center'
+                                }}
+                            >
+                                <X size={17} />
+                            </button>
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                            {productForOptions.opciones.map((option) => (
+                                <button
+                                    key={option.nombre}
+                                    type="button"
+                                    onClick={() => {
+                                        addToCart(productForOptions, option);
+                                        setProductForOptions(null);
+                                    }}
+                                    style={{
+                                        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                                        gap: '1rem', padding: '0.9rem 1rem', border: '1px solid #e2e8f0',
+                                        borderRadius: '0.85rem', backgroundColor: 'white', cursor: 'pointer',
+                                        textAlign: 'left', transition: 'border-color 0.15s, background-color 0.15s'
+                                    }}
+                                    onMouseEnter={(event) => {
+                                        event.currentTarget.style.borderColor = '#2563eb';
+                                        event.currentTarget.style.backgroundColor = '#eff6ff';
+                                    }}
+                                    onMouseLeave={(event) => {
+                                        event.currentTarget.style.borderColor = '#e2e8f0';
+                                        event.currentTarget.style.backgroundColor = 'white';
+                                    }}
+                                >
+                                    <span style={{ color: '#1e293b', fontWeight: 700 }}>{option.nombre}</span>
+                                    <span style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                                        <strong style={{ display: 'block', color: '#2563eb' }}>
+                                            ${(Number(option.precio_venta_usd_centavos) / 100).toFixed(2)}
+                                        </strong>
+                                        {tasaBcv > 0 && (
+                                            <small style={{ color: '#16a34a', fontWeight: 600 }}>
+                                                Bs. {formatBs((Number(option.precio_venta_usd_centavos) / 100) * tasaBcv)}
+                                            </small>
+                                        )}
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            )}
+
             <CheckoutModal
                 isOpen={isCheckoutOpen}
                 onClose={() => setIsCheckoutOpen(false)}

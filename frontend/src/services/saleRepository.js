@@ -190,7 +190,7 @@ export const saleRepository = {
                 let totalUsdCentavos = 0;
 
                 const itemsProcessed = [];
-                const productUpdates = [];
+                const productUpdatesById = new Map();
 
                 for (const rawItem of items) {
                     const productoId = Number(rawItem.producto_id ?? rawItem.id);
@@ -207,11 +207,25 @@ export const saleRepository = {
 
                     const sinControlStock = Boolean(producto.sin_control_stock);
                     const stockActual = Number(producto.stock_actual || 0);
-                    if (!sinControlStock && stockActual < cantidad) {
+                    const requestedForProduct = (productUpdatesById.get(producto.id)?.cantidad || 0) + cantidad;
+                    if (!sinControlStock && stockActual < requestedForProduct) {
                         throw new Error(`Stock insuficiente para ${producto.nombre} (disponible: ${stockActual}).`);
                     }
 
-                    const precioUnitarioUsdCentavos = Number(producto.precio_venta_usd_centavos || 0);
+                    const optionName = String(rawItem.opcion_nombre || '').trim();
+                    const option = optionName
+                        ? (producto.opciones || []).find((item) => item.nombre === optionName)
+                        : null;
+                    if (optionName && !option) {
+                        throw new Error(`La opción "${optionName}" ya no está disponible para ${producto.nombre}.`);
+                    }
+                    if ((producto.opciones || []).length > 0 && !option) {
+                        throw new Error(`Selecciona una opción para ${producto.nombre}.`);
+                    }
+
+                    const precioUnitarioUsdCentavos = Number(
+                        option?.precio_venta_usd_centavos ?? producto.precio_venta_usd_centavos ?? 0
+                    );
                     const subtotalItem = Math.round(precioUnitarioUsdCentavos * cantidad);
 
                     let ivaItem = 0;
@@ -233,7 +247,8 @@ export const saleRepository = {
                         subtotal_usd_centavos: subtotalItem,
                         iva_usd_centavos: ivaItem,
                         total_usd_centavos: totalItem,
-                        nombre_producto: producto.nombre,
+                        nombre_producto: option ? `${producto.nombre} - ${option.nombre}` : producto.nombre,
+                        opcion_nombre: option?.nombre || null,
                         tasa_iva: tasaIva,
                         precio_unitario_bs_centavos: convertUsdCentavosToBsCentavos(precioUnitarioUsdCentavos, tasaBcv),
                         subtotal_bs_centavos: convertUsdCentavosToBsCentavos(subtotalItem, tasaBcv),
@@ -242,14 +257,15 @@ export const saleRepository = {
                     });
 
                     if (!sinControlStock) {
-                        productUpdates.push({
+                        productUpdatesById.set(producto.id, {
                             producto,
-                            cantidad,
+                            cantidad: requestedForProduct,
                             stockAnterior: stockActual,
-                            stockNuevo: stockActual - cantidad,
+                            stockNuevo: stockActual - requestedForProduct,
                         });
                     }
                 }
+                const productUpdates = Array.from(productUpdatesById.values());
 
                 const subtotalBsCentavos = convertUsdCentavosToBsCentavos(subtotalUsdCentavos, tasaBcv);
                 const ivaBsCentavos = convertUsdCentavosToBsCentavos(ivaUsdCentavos, tasaBcv);

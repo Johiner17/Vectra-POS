@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
-import { X, Save, Trash2, Image as ImageIcon, QrCode, Infinity as InfinityIcon } from 'lucide-react';
+import { X, Save, Trash2, Image as ImageIcon, QrCode, Infinity as InfinityIcon, Plus } from 'lucide-react';
 import { productRepository } from '../services/productRepository';
 import { useIsMobile } from '../hooks/useIsMobile';
 
@@ -11,6 +11,7 @@ const ProductModal = ({ isOpen, onClose, product, onSave }) => {
         nombre: '',
         categoria_id: 1,
         precio_venta_usd: '',
+        opciones: [],
         precio_costo_usd: '',
         stock_actual: 0,
         stock_minimo: 5,
@@ -36,6 +37,10 @@ const ProductModal = ({ isOpen, onClose, product, onSave }) => {
                     product.precio_venta_usd_centavos !== undefined && product.precio_venta_usd_centavos !== null
                         ? product.precio_venta_usd_centavos / 100
                         : '',
+                opciones: (product.opciones || []).map((option) => ({
+                    nombre: option.nombre,
+                    precio_venta_usd: option.precio_venta_usd_centavos / 100,
+                })),
                 precio_costo_usd:
                     product.precio_costo_usd_centavos !== undefined && product.precio_costo_usd_centavos !== null
                         ? product.precio_costo_usd_centavos / 100
@@ -49,6 +54,7 @@ const ProductModal = ({ isOpen, onClose, product, onSave }) => {
                 nombre: '',
                 categoria_id: 1,
                 precio_venta_usd: '',
+                opciones: [],
                 precio_costo_usd: '',
                 stock_actual: 0,
                 stock_minimo: 5,
@@ -66,6 +72,15 @@ const ProductModal = ({ isOpen, onClose, product, onSave }) => {
         setFormData(prev => ({
             ...prev,
             [name]: value
+        }));
+    };
+
+    const updateOption = (index, field, value) => {
+        setFormData((prev) => ({
+            ...prev,
+            opciones: prev.opciones.map((option, optionIndex) =>
+                optionIndex === index ? { ...option, [field]: value } : option
+            ),
         }));
     };
 
@@ -152,13 +167,36 @@ const ProductModal = ({ isOpen, onClose, product, onSave }) => {
                 precio_costo_usd_centavos: _ignoredCostoCentavos,
                 ...cleanFormData
             } = formData;
+            const hasOptions = formData.opciones.length > 0;
+            const optionNames = formData.opciones.map((option) => option.nombre.trim().toLocaleLowerCase('es'));
+            if (hasOptions && formData.opciones.some((option) =>
+                !option.nombre.trim() || option.precio_venta_usd === '' ||
+                !Number.isFinite(Number(option.precio_venta_usd)) || Number(option.precio_venta_usd) < 0
+            )) {
+                toast.error('Completa el nombre y el precio de cada opción.');
+                return;
+            }
+            if (new Set(optionNames).size !== optionNames.length) {
+                toast.error('Las opciones no pueden tener nombres repetidos.');
+                return;
+            }
+            if (!hasOptions && (!formData.precio_venta_usd || Number(formData.precio_venta_usd) < 0)) {
+                toast.error('Ingresa un precio de venta válido.');
+                return;
+            }
 
             const payload = {
                 ...cleanFormData,
+                opciones: formData.opciones.map((option) => ({
+                    nombre: option.nombre.trim(),
+                    precio_venta_usd: Number(option.precio_venta_usd),
+                })),
                 sin_control_stock: Boolean(formData.sin_control_stock),
                 stock_actual: formData.sin_control_stock ? 0 : (Number(formData.stock_actual) || 0),
                 stock_minimo: formData.sin_control_stock ? 0 : (Number(formData.stock_minimo) || 0),
-                precio_venta_usd: parseFloat(formData.precio_venta_usd) || 0,
+                precio_venta_usd: hasOptions && formData.precio_venta_usd === ''
+                    ? ''
+                    : parseFloat(formData.precio_venta_usd) || 0,
                 precio_costo_usd: parseFloat(formData.precio_costo_usd) || 0,
             };
 
@@ -582,7 +620,8 @@ const ProductModal = ({ isOpen, onClose, product, onSave }) => {
                             }}>
                                 <div style={{ minWidth: 0 }}>
                                     <label style={{ ...labelStyle, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                        Precio Venta <span style={{ color: '#ef4444' }}>*</span>
+                                        {formData.opciones.length > 0 ? 'Precio base (opcional)' : 'Precio Venta'}
+                                        {!formData.opciones.length && <span style={{ color: '#ef4444' }}> *</span>}
                                     </label>
                                     <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
                                         <span style={{
@@ -594,7 +633,7 @@ const ProductModal = ({ isOpen, onClose, product, onSave }) => {
                                             pointerEvents: 'none'
                                         }}>$</span>
                                         <input
-                                            required
+                                            required={formData.opciones.length === 0}
                                             type="number"
                                             step="0.01"
                                             min="0"
@@ -636,6 +675,87 @@ const ProductModal = ({ isOpen, onClose, product, onSave }) => {
                                         />
                                     </div>
                                 </div>
+                            </div>
+
+                            <div style={{
+                                backgroundColor: '#f8fafc',
+                                border: '1px solid #e2e8f0',
+                                borderRadius: '1rem',
+                                padding: '0.85rem',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '0.75rem'
+                            }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
+                                    <div>
+                                        <h4 style={{ ...sectionTitleStyle, color: '#334155' }}>Opciones y precios</h4>
+                                        <p style={{ fontSize: '0.72rem', color: '#64748b', margin: '0.25rem 0 0' }}>
+                                            Agrega tamaños o presentaciones con su propio precio.
+                                        </p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setFormData((prev) => ({
+                                            ...prev,
+                                            opciones: [...prev.opciones, { nombre: '', precio_venta_usd: '' }]
+                                        }))}
+                                        style={{
+                                            display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
+                                            padding: '0.5rem 0.65rem', border: '1px solid #bfdbfe',
+                                            borderRadius: '0.65rem', backgroundColor: '#eff6ff',
+                                            color: '#1d4ed8', fontSize: '0.75rem', fontWeight: 700,
+                                            cursor: 'pointer', whiteSpace: 'nowrap'
+                                        }}
+                                    >
+                                        <Plus size={14} /> Agregar
+                                    </button>
+                                </div>
+                                {formData.opciones.map((option, index) => (
+                                    <div key={index} style={{
+                                        display: 'grid',
+                                        gridTemplateColumns: 'minmax(0, 1fr) minmax(100px, 0.65fr) 32px',
+                                        gap: '0.5rem',
+                                        alignItems: 'center'
+                                    }}>
+                                        <input
+                                            aria-label={`Nombre de opción ${index + 1}`}
+                                            value={option.nombre}
+                                            onChange={(e) => updateOption(index, 'nombre', e.target.value)}
+                                            placeholder="Ej: Pequeña"
+                                            style={inputStyle}
+                                        />
+                                        <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                                            <span style={{ position: 'absolute', left: '0.7rem', color: '#94a3b8', fontWeight: 700 }}>$</span>
+                                            <input
+                                                aria-label={`Precio de opción ${index + 1}`}
+                                                type="number"
+                                                step="0.01"
+                                                min="0"
+                                                value={option.precio_venta_usd}
+                                                onChange={(e) => updateOption(index, 'precio_venta_usd', e.target.value)}
+                                                placeholder="0.00"
+                                                style={{ ...inputStyle, paddingLeft: '1.5rem', fontWeight: 700 }}
+                                            />
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => setFormData((prev) => ({
+                                                ...prev,
+                                                opciones: prev.opciones.filter((_, optionIndex) => optionIndex !== index)
+                                            }))}
+                                            aria-label={`Eliminar opción ${index + 1}`}
+                                            style={{
+                                                width: '32px', height: '32px', border: 'none',
+                                                borderRadius: '0.6rem', backgroundColor: '#fee2e2',
+                                                color: '#ef4444', display: 'flex',
+                                                alignItems: 'center', justifyContent: 'center',
+                                                cursor: 'pointer'
+                                            }}
+                                        >
+                                            <X size={15} />
+                                        </button>
+                                    </div>
+                                ))}
                             </div>
 
                             {/* Tarjeta agrupada para IVA */}
