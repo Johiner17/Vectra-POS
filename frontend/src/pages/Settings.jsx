@@ -737,7 +737,7 @@ const Settings = () => {
                                                     fontSize: '0.72rem',
                                                     lineHeight: 1.45,
                                                 }}>
-                                                    El navegador puede volver a solicitar este permiso al reabrir la PWA. Si no está activo, la copia diaria se descargará en Descargas.
+                                                    Se puede volver a solicitar este permiso al reabrir la aplicacion. Si no está activo, la copia diaria se descargará en Descargas.
                                                 </p>
                                             )}
                                         </div>
