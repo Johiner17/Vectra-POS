@@ -1032,7 +1032,11 @@ const POS = () => {
                                     WebkitUserSelect: 'none',
                                     WebkitTouchCallout: 'none',
                                 }}
-                                onMouseEnter={e => { if (!isReorderMode && !isOutOfStock) e.currentTarget.style.borderColor = '#2563eb'; }}
+                                onMouseEnter={e => {
+                                    if (!isReorderMode && !isOutOfStock && productOptions.length === 0) {
+                                        e.currentTarget.style.borderColor = '#2563eb';
+                                    }
+                                }}
                                 onMouseLeave={e => { if (!isReorderMode) e.currentTarget.style.borderColor = qtyInCart > 0 ? '#2563eb' : '#e2e8f0'; }}
                             >
                                 {/* Badge de posición y handle de arrastre SOLO en Modo Reordenar */}
