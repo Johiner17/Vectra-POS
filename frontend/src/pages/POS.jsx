@@ -282,6 +282,11 @@ const POS = () => {
     }, [searchTerm]);
 
     const addToCart = (product) => {
+        if (!product.sin_control_stock && product.stock_actual <= 0) {
+            toast.error('Sin stock disponible');
+            return;
+        }
+
         const options = Array.isArray(product.opciones) ? product.opciones : [];
         if (options.length > 0) {
             setOptionQuantities({});
@@ -289,10 +294,6 @@ const POS = () => {
             return;
         }
 
-        if (!product.sin_control_stock && product.stock_actual <= 0) {
-            toast.error('Sin stock disponible');
-            return;
-        }
         const cartKey = `${product.id}:default`;
         setCart(prev => {
             const existing = prev.find(i => i.cartKey === cartKey);
@@ -1025,26 +1026,19 @@ const POS = () => {
                                             ? '2px solid #f59e0b'
                                             : isReorderMode
                                                 ? '1.5px solid #93c5fd'
-                                                : qtyInCart > 0
-                                                    ? '2px solid #2563eb'
-                                                    : '1px solid #e2e8f0',
+                                                : '1px solid #e2e8f0',
                                     transition: 'transform 0.15s, border-color 0.15s, box-shadow 0.15s',
                                     transform: isPressing ? 'scale(0.97)' : isDragging ? 'scale(1.02)' : 'scale(1)',
                                     opacity: isDragging ? 0.8 : (!isReorderMode && isOutOfStock) ? 0.5 : 1,
-                                    boxShadow: qtyInCart > 0 ? '0 4px 12px rgba(37, 99, 235, 0.12)' : '0 2px 6px rgba(15, 23, 42, 0.04)',
+                                    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)',
                                     display: 'flex',
                                     flexDirection: 'column',
                                     justifyContent: 'space-between',
                                     userSelect: 'none',
                                     WebkitUserSelect: 'none',
                                     WebkitTouchCallout: 'none',
+                                    WebkitTapHighlightColor: 'transparent',
                                 }}
-                                onMouseEnter={e => {
-                                    if (!isReorderMode && !isOutOfStock && productOptions.length === 0) {
-                                        e.currentTarget.style.borderColor = '#2563eb';
-                                    }
-                                }}
-                                onMouseLeave={e => { if (!isReorderMode) e.currentTarget.style.borderColor = qtyInCart > 0 ? '#2563eb' : '#e2e8f0'; }}
                             >
                                 {/* Badge de posición y handle de arrastre SOLO en Modo Reordenar */}
                                 {isReorderMode && (
