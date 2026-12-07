@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, DollarSign, CreditCard, Banknote, Smartphone, Check, Plus, Trash2, Shuffle, ArrowDown } from 'lucide-react';
+import { X, DollarSign, CreditCard, Banknote, Smartphone, Check, Plus, Trash2, Shuffle, ArrowDown, ChevronDown } from 'lucide-react';
 
 /** Icono del logo de Binance (diamante / rombo) en estilo outline coherente con lucide-react */
 const BinanceIcon = ({ size = 16, color = 'currentColor' }) => (
@@ -54,6 +54,7 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
         { methodId: 'punto_venta', monto: '', referencia: '' },
         { methodId: 'transferencia_bs', monto: '', referencia: '' },
     ]);
+    const [openMixtoMethodIndex, setOpenMixtoMethodIndex] = useState(null);
 
     const totalBs = totalUsd * tasaBcv;
 
@@ -70,8 +71,20 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                 { methodId: 'punto_venta', monto: '', referencia: '' },
                 { methodId: 'transferencia_bs', monto: '', referencia: '' },
             ]);
+            setOpenMixtoMethodIndex(null);
         }
     }, [isOpen]);
+
+    useEffect(() => {
+        if (openMixtoMethodIndex === null) return undefined;
+        const closeOnOutsideClick = (event) => {
+            if (!(event.target instanceof Element) || !event.target.closest(`[data-mixto-method-picker="${openMixtoMethodIndex}"]`)) {
+                setOpenMixtoMethodIndex(null);
+            }
+        };
+        document.addEventListener('pointerdown', closeOnOutsideClick);
+        return () => document.removeEventListener('pointerdown', closeOnOutsideClick);
+    }, [openMixtoMethodIndex]);
 
     // ── Vuelto for single method ──
     useEffect(() => {
@@ -214,6 +227,7 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
     if (!isOpen) return null;
 
     const isBs = method?.moneda === 'BS';
+    const isNarrowMobile = isMobile && window.innerWidth < 440;
     const isCompactDesktop = !isMobile || (hasFinePointer && window.innerWidth >= 440);
 
     // ── Post-sale confirmation screen ──
@@ -331,6 +345,9 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                     className="custom-scrollbar"
                     style={{
                         ...modalStyle,
+                        padding: isNarrowMobile ? '0.875rem' : modalStyle.padding,
+                        overflowX: 'hidden',
+                        boxSizing: 'border-box',
                         ...(isCompactDesktop ? {
                             padding: '1rem',
                             maxHeight: isMixto ? '90dvh' : 'min(90dvh, 480px)',
@@ -348,11 +365,11 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                     {/* Header */}
                     <div style={{
                         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                        marginBottom: isCompactDesktop ? 0 : '1.5rem',
+                        marginBottom: isCompactDesktop ? 0 : isNarrowMobile ? '0.85rem' : '1.5rem',
                         gridArea: isCompactDesktop ? 'header' : undefined
                     }}>
                         <h3 style={{
-                            fontSize: isCompactDesktop ? '1.1rem' : '1.5rem',
+                            fontSize: isCompactDesktop ? '1.1rem' : isNarrowMobile ? '1.3rem' : '1.5rem',
                             fontWeight: 700, color: '#1e293b', margin: 0
                         }}>Cobrar</h3>
                         <button
@@ -367,8 +384,8 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                     {/* Total summary */}
                     <div style={{
                         backgroundColor: '#1e293b', borderRadius: '0.75rem',
-                        padding: isCompactDesktop ? '0.85rem' : '1.25rem',
-                        marginBottom: isCompactDesktop ? 0 : '1.5rem',
+                        padding: isCompactDesktop ? '0.85rem' : isNarrowMobile ? '0.9rem' : '1.25rem',
+                        marginBottom: isCompactDesktop ? 0 : isNarrowMobile ? '0.85rem' : '1.5rem',
                         textAlign: 'center', gridArea: isCompactDesktop ? 'total' : undefined,
                         display: 'flex', flexDirection: 'column', justifyContent: 'center'
                     }}>
@@ -377,7 +394,7 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                             margin: '0 0 0.2rem', fontWeight: 600
                         }}>Total a Cobrar</p>
                         <p style={{
-                            color: 'white', fontSize: isCompactDesktop ? '1.85rem' : '2rem',
+                            color: 'white', fontSize: isCompactDesktop ? '1.85rem' : isNarrowMobile ? '1.8rem' : '2rem',
                             fontWeight: 700, lineHeight: 1.1, margin: 0
                         }}>$ {totalUsd.toFixed(2)}</p>
                         <p style={{
@@ -388,17 +405,18 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
 
                     {/* Payment method selector */}
                     <div style={{
-                        marginBottom: isCompactDesktop ? 0 : '1.5rem',
+                        marginBottom: isCompactDesktop ? 0 : isNarrowMobile ? '0.85rem' : '1.5rem',
                         gridArea: isCompactDesktop ? 'methods' : undefined
                     }}>
                         <p style={{
                             fontSize: isCompactDesktop ? '0.75rem' : '0.875rem',
                             fontWeight: 600, color: '#374151',
-                            margin: `0 0 ${isCompactDesktop ? '0.4rem' : '0.75rem'}`
+                            margin: `0 0 ${isCompactDesktop ? '0.4rem' : isNarrowMobile ? '0.55rem' : '0.75rem'}`
                         }}>Método de Pago</p>
                         <div style={{
                             display: 'grid', gridTemplateColumns: '1fr 1fr',
-                            gap: isCompactDesktop ? '0.35rem' : '0.5rem'
+                            gap: isCompactDesktop ? '0.35rem' : isNarrowMobile ? '0.4rem' : '0.5rem',
+                            minWidth: 0
                         }}>
                             {PAYMENT_METHODS.map(m => (
                                 <button
@@ -406,8 +424,9 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                                     onClick={() => { setSelectedMethod(m.id); setIsMixto(false); }}
                                     style={{
                                         display: 'flex', alignItems: 'center', gap: '0.5rem',
-                                        padding: isCompactDesktop ? '0.5rem 0.55rem' : '0.75rem',
+                                        padding: isCompactDesktop ? '0.5rem 0.55rem' : isNarrowMobile ? '0.6rem 0.55rem' : '0.75rem',
                                         borderRadius: '0.5rem', cursor: 'pointer',
+                                        minWidth: 0,
                                         border: `2px solid ${!isMixto && selectedMethod === m.id ? m.color : '#e2e8f0'}`,
                                         backgroundColor: !isMixto && selectedMethod === m.id ? `${m.color}15` : 'white',
                                         transition: 'all 0.15s'
@@ -415,7 +434,7 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                                 >
                                     <m.icon size={isCompactDesktop ? 14 : 16} color={m.color} />
                                     <span style={{
-                                        fontSize: isCompactDesktop ? '0.68rem' : '0.8rem',
+                                        fontSize: isCompactDesktop ? '0.68rem' : isNarrowMobile ? '0.75rem' : '0.8rem',
                                         fontWeight: 500, color: !isMixto && selectedMethod === m.id ? m.color : '#374151'
                                     }}>
                                         {m.label}
@@ -427,8 +446,9 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                                 onClick={() => setIsMixto(true)}
                                 style={{
                                     display: 'flex', alignItems: 'center', gap: '0.5rem',
-                                    padding: isCompactDesktop ? '0.5rem 0.55rem' : '0.75rem',
+                                    padding: isCompactDesktop ? '0.5rem 0.55rem' : isNarrowMobile ? '0.6rem 0.55rem' : '0.75rem',
                                     borderRadius: '0.5rem', cursor: 'pointer',
+                                    minWidth: 0,
                                     border: `2px solid ${isMixto ? '#f59e0b' : '#e2e8f0'}`,
                                     backgroundColor: isMixto ? '#fffbeb' : 'white',
                                     transition: 'all 0.15s'
@@ -436,7 +456,7 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                             >
                                 <Shuffle size={isCompactDesktop ? 14 : 16} color="#f59e0b" />
                                 <span style={{
-                                    fontSize: isCompactDesktop ? '0.68rem' : '0.8rem',
+                                    fontSize: isCompactDesktop ? '0.68rem' : isNarrowMobile ? '0.75rem' : '0.8rem',
                                     fontWeight: 600, color: isMixto ? '#f59e0b' : '#374151'
                                 }}>
                                     Pago Mixto
@@ -531,24 +551,29 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
 
                         return (
                             <div style={{
-                                marginBottom: isCompactDesktop ? 0 : '1.15rem',
+                                marginBottom: isCompactDesktop ? 0 : isNarrowMobile ? '0.75rem' : '1.15rem',
                                 display: isCompactDesktop ? 'grid' : 'flex',
                                 flexDirection: 'column',
                                 gridTemplateColumns: isCompactDesktop ? 'minmax(0, 1fr) minmax(0, 1fr)' : undefined,
                                 gridTemplateAreas: isCompactDesktop ? '"coverage coverage" "payments payments" "add summary"' : undefined,
                                 alignItems: 'start',
-                                gap: isCompactDesktop ? '0.65rem 0.85rem' : '0.85rem',
-                                gridArea: isCompactDesktop ? 'mixto' : undefined
+                                gap: isCompactDesktop ? '0.65rem 0.85rem' : isNarrowMobile ? '0.65rem' : '0.85rem',
+                                gridArea: isCompactDesktop ? 'mixto' : undefined,
+                                width: '100%',
+                                minWidth: 0
                             }}>
                                 {/* Tarjeta de Cobertura de la Cuenta */}
                                 <div style={{
-                                    padding: '0.85rem 1rem',
+                                    padding: isNarrowMobile ? '0.7rem 0.75rem' : '0.85rem 1rem',
                                     borderRadius: '0.85rem',
                                     backgroundColor: '#f8fafc',
                                     border: '1px solid #e2e8f0',
-                                    gridArea: isCompactDesktop ? 'coverage' : undefined
+                                    gridArea: isCompactDesktop ? 'coverage' : undefined,
+                                    width: '100%',
+                                    minWidth: 0,
+                                    boxSizing: 'border-box'
                                 }}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
                                         <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem', fontWeight: 700, color: '#334155' }}>
                                             <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: mixtoCubierto ? '#10b981' : '#f59e0b' }} />
                                             Cobertura de la cuenta
@@ -587,7 +612,7 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                                     </div>
 
                                     {/* Leyenda de métodos */}
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem', fontSize: '0.72rem', color: '#475569', fontWeight: 600 }}>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: isNarrowMobile ? '0.4rem' : '0.65rem', fontSize: isNarrowMobile ? '0.68rem' : '0.72rem', color: '#475569', fontWeight: 600 }}>
                                         {effectivePayments.map((ep, idx) => {
                                             const m = MIXTO_AVAILABLE_METHODS.find(x => x.id === ep.methodId);
                                             const val = parseFloat(ep.monto) || 0;
@@ -608,8 +633,10 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                                     gridTemplateColumns: isCompactDesktop ? 'repeat(2, minmax(0, 1fr))' : undefined,
                                     alignItems: 'stretch',
                                     flexDirection: 'column',
-                                    gap: isCompactDesktop ? '0.6rem' : '0.75rem',
-                                    gridArea: isCompactDesktop ? 'payments' : undefined
+                                    gap: isCompactDesktop ? '0.6rem' : isNarrowMobile ? '0.6rem' : '0.75rem',
+                                    gridArea: isCompactDesktop ? 'payments' : undefined,
+                                    width: '100%',
+                                    minWidth: 0
                                 }}>
                                     {mixtoPayments.map((payment, idx) => {
                                         const pm = MIXTO_AVAILABLE_METHODS.find(x => x.id === payment.methodId);
@@ -640,20 +667,23 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                                                 key={idx}
                                                 style={{
                                                     display: 'flex', flexDirection: 'column',
-                                                    gap: isCompactDesktop ? '0.6rem' : '0.75rem',
-                                                    minWidth: 0
+                                                    gap: isCompactDesktop ? '0.6rem' : isNarrowMobile ? '0.6rem' : '0.75rem',
+                                                    minWidth: 0,
+                                                    width: '100%'
                                                 }}
                                             >
                                                 <div style={{
-                                                    padding: isCompactDesktop ? '0.75rem' : '0.95rem',
+                                                    padding: isCompactDesktop ? '0.75rem' : isNarrowMobile ? '0.75rem' : '0.95rem',
                                                     borderRadius: '0.9rem',
                                                     backgroundColor: 'white',
                                                     border: isAutoFilled ? '1.5px solid #10b981' : '1.5px solid #e2e8f0',
                                                     boxShadow: isAutoFilled ? '0 4px 14px rgba(16, 185, 129, 0.08)' : '0 1px 3px rgba(15, 23, 42, 0.03)',
-                                                    position: 'relative'
+                                                    position: 'relative',
+                                                    minWidth: 0,
+                                                    boxSizing: 'border-box'
                                                 }}>
                                                     {/* Encabezado de tarjeta */}
-                                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.65rem' }}>
+                                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: isNarrowMobile ? '0.5rem' : '0.65rem', minWidth: 0 }}>
                                                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
                                                             <span style={{
                                                                 width: '22px', height: '22px', borderRadius: '50%',
@@ -665,7 +695,7 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                                                             }}>
                                                                 {idx + 1}
                                                             </span>
-                                                            <span style={{ fontSize: '0.86rem', fontWeight: 700, color: '#0f172a', lineHeight: 1.2 }}>
+                                                            <span style={{ fontSize: isNarrowMobile ? '0.82rem' : '0.86rem', fontWeight: 700, color: '#0f172a', lineHeight: 1.2, minWidth: 0, overflowWrap: 'anywhere' }}>
                                                                 {cardTitle}
                                                             </span>
                                                         </div>
@@ -708,19 +738,128 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                                                     </div>
 
                                                     {/* Selector de método */}
-                                                    <select
-                                                        value={payment.methodId}
-                                                        onChange={e => updateMixtoPayment(idx, 'methodId', e.target.value)}
-                                                        style={{
-                                                            width: '100%', padding: '0.58rem 0.75rem', borderRadius: '0.6rem',
-                                                            border: '1.5px solid #e2e8f0', fontSize: '0.86rem', fontWeight: 600,
-                                                            color: '#1e293b', marginBottom: '0.6rem', backgroundColor: '#f8fafc', outline: 'none'
-                                                        }}
-                                                    >
-                                                        {MIXTO_AVAILABLE_METHODS.map(m => (
-                                                            <option key={m.id} value={m.id}>{m.label} ({m.moneda})</option>
-                                                        ))}
-                                                    </select>
+                                                    {isMobile ? (
+                                                        <div
+                                                            data-mixto-method-picker={idx}
+                                                            onKeyDown={(event) => {
+                                                                if (event.key === 'Escape') setOpenMixtoMethodIndex(null);
+                                                            }}
+                                                            style={{
+                                                                position: 'relative',
+                                                                width: '100%',
+                                                                minWidth: 0,
+                                                                marginBottom: isNarrowMobile ? '0.45rem' : '0.6rem',
+                                                            }}
+                                                        >
+                                                            <button
+                                                                type="button"
+                                                                aria-haspopup="listbox"
+                                                                aria-expanded={openMixtoMethodIndex === idx}
+                                                                aria-controls={`mixto-method-options-${idx}`}
+                                                                onClick={() => setOpenMixtoMethodIndex((current) => current === idx ? null : idx)}
+                                                                style={{
+                                                                    width: '100%',
+                                                                    minWidth: 0,
+                                                                    display: 'flex',
+                                                                    alignItems: 'center',
+                                                                    justifyContent: 'space-between',
+                                                                    gap: '0.5rem',
+                                                                    padding: isNarrowMobile ? '0.5rem 0.6rem' : '0.58rem 0.75rem',
+                                                                    borderRadius: '0.6rem',
+                                                                    border: `1.5px solid ${openMixtoMethodIndex === idx ? '#93c5fd' : '#e2e8f0'}`,
+                                                                    backgroundColor: openMixtoMethodIndex === idx ? '#eff6ff' : '#f8fafc',
+                                                                    color: '#1e293b',
+                                                                    fontSize: isNarrowMobile ? '0.8rem' : '0.86rem',
+                                                                    fontWeight: 600,
+                                                                    textAlign: 'left',
+                                                                }}
+                                                            >
+                                                                <span>{pm.label} ({pm.moneda})</span>
+                                                                <ChevronDown
+                                                                    size={16}
+                                                                    style={{
+                                                                        flexShrink: 0,
+                                                                        transform: openMixtoMethodIndex === idx ? 'rotate(180deg)' : 'none',
+                                                                        transition: 'transform 0.15s',
+                                                                    }}
+                                                                />
+                                                            </button>
+                                                            {openMixtoMethodIndex === idx && (
+                                                                <div
+                                                                    id={`mixto-method-options-${idx}`}
+                                                                    role="listbox"
+                                                                    aria-label={`Método de pago para ${cardTitle}`}
+                                                                    style={{
+                                                                        display: 'flex',
+                                                                        flexDirection: 'column',
+                                                                        gap: '0.2rem',
+                                                                        maxHeight: '210px',
+                                                                        overflowY: 'auto',
+                                                                        marginTop: '0.3rem',
+                                                                        padding: '0.25rem',
+                                                                        border: '1px solid #e2e8f0',
+                                                                        borderRadius: '0.65rem',
+                                                                        backgroundColor: 'white',
+                                                                        boxShadow: '0 4px 12px rgba(15, 23, 42, 0.08)',
+                                                                    }}
+                                                                >
+                                                                    {MIXTO_AVAILABLE_METHODS.map((availableMethod) => {
+                                                                        const MethodIcon = availableMethod.icon;
+                                                                        const isSelected = payment.methodId === availableMethod.id;
+                                                                        return (
+                                                                            <button
+                                                                                key={availableMethod.id}
+                                                                                type="button"
+                                                                                role="option"
+                                                                                aria-selected={isSelected}
+                                                                                onClick={() => {
+                                                                                    updateMixtoPayment(idx, 'methodId', availableMethod.id);
+                                                                                    setOpenMixtoMethodIndex(null);
+                                                                                }}
+                                                                                style={{
+                                                                                    width: '100%',
+                                                                                    minWidth: 0,
+                                                                                    display: 'flex',
+                                                                                    alignItems: 'center',
+                                                                                    justifyContent: 'space-between',
+                                                                                    gap: '0.5rem',
+                                                                                    padding: '0.55rem 0.6rem',
+                                                                                    border: 'none',
+                                                                                    borderRadius: '0.45rem',
+                                                                                    backgroundColor: isSelected ? '#eff6ff' : 'white',
+                                                                                    color: isSelected ? '#1d4ed8' : '#334155',
+                                                                                    fontSize: isNarrowMobile ? '0.78rem' : '0.84rem',
+                                                                                    fontWeight: isSelected ? 700 : 500,
+                                                                                    textAlign: 'left',
+                                                                                }}
+                                                                            >
+                                                                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+                                                                                    <MethodIcon size={15} color={availableMethod.color} />
+                                                                                    <span>{availableMethod.label} ({availableMethod.moneda})</span>
+                                                                                </span>
+                                                                                {isSelected && <Check size={15} color="#2563eb" />}
+                                                                            </button>
+                                                                        );
+                                                                    })}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    ) : (
+                                                        <select
+                                                            value={payment.methodId}
+                                                            onChange={e => updateMixtoPayment(idx, 'methodId', e.target.value)}
+                                                            style={{
+                                                                width: '100%', minWidth: 0, maxWidth: '100%', boxSizing: 'border-box',
+                                                                padding: isNarrowMobile ? '0.5rem 0.6rem' : '0.58rem 0.75rem', borderRadius: '0.6rem',
+                                                                border: '1.5px solid #e2e8f0', fontSize: isNarrowMobile ? '0.8rem' : '0.86rem', fontWeight: 600,
+                                                                color: '#1e293b', marginBottom: isNarrowMobile ? '0.45rem' : '0.6rem', backgroundColor: '#f8fafc', outline: 'none'
+                                                            }}
+                                                        >
+                                                            {MIXTO_AVAILABLE_METHODS.map(m => (
+                                                                <option key={m.id} value={m.id}>{m.label} ({m.moneda})</option>
+                                                            ))}
+                                                        </select>
+                                                    )}
 
                                                     {/* Campo de Monto */}
                                                     <div style={{
@@ -730,9 +869,12 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                                                         border: isAutoFilled ? '1.5px solid #10b981' : '1.5px solid #e2e8f0',
                                                         borderRadius: '0.65rem',
                                                         backgroundColor: 'white',
-                                                        padding: '0.45rem 0.75rem'
+                                                        padding: isNarrowMobile ? '0.4rem 0.55rem' : '0.45rem 0.75rem',
+                                                        width: '100%',
+                                                        minWidth: 0,
+                                                        boxSizing: 'border-box'
                                                     }}>
-                                                        <span style={{ fontSize: '0.78rem', fontWeight: 600, color: isAutoFilled ? '#059669' : '#64748b', whiteSpace: 'nowrap', marginRight: '0.5rem' }}>
+                                                        <span style={{ fontSize: isNarrowMobile ? '0.72rem' : '0.78rem', fontWeight: 600, color: isAutoFilled ? '#059669' : '#64748b', whiteSpace: 'nowrap', marginRight: isNarrowMobile ? '0.35rem' : '0.5rem' }}>
                                                             {isAutoFilled ? 'Monto restante' : 'Monto'}
                                                         </span>
                                                         <input
@@ -748,21 +890,21 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                                                                 border: 'none',
                                                                 outline: 'none',
                                                                 textAlign: 'right',
-                                                                fontSize: '1.1rem',
+                                                                fontSize: isNarrowMobile ? '1rem' : '1.1rem',
                                                                 fontWeight: 800,
                                                                 color: '#0f172a',
                                                                 backgroundColor: 'transparent',
                                                                 fontVariantNumeric: 'tabular-nums'
                                                             }}
                                                         />
-                                                        <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#64748b', marginLeft: '0.4rem', flexShrink: 0 }}>
+                                                        <span style={{ fontSize: isNarrowMobile ? '0.75rem' : '0.82rem', fontWeight: 700, color: '#64748b', marginLeft: '0.4rem', flexShrink: 0 }}>
                                                             {isBsMethod ? 'Bs.' : 'USD'}
                                                         </span>
                                                     </div>
 
                                                     {/* Chips de ajuste rápido para Primer Pago */}
                                                     {idx === 0 && (
-                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.55rem', flexWrap: 'wrap' }}>
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: isNarrowMobile ? '0.3rem' : '0.4rem', marginTop: isNarrowMobile ? '0.45rem' : '0.55rem', flexWrap: 'wrap' }}>
                                                             <span style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600 }}>Ajuste rápido:</span>
                                                             {[
                                                                 { label: '25%', pct: 0.25 },
@@ -774,12 +916,12 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                                                                     type="button"
                                                                     onClick={() => applyQuickPct(chip.pct)}
                                                                     style={{
-                                                                        padding: '0.2rem 0.55rem',
+                                                                        padding: isNarrowMobile ? '0.18rem 0.45rem' : '0.2rem 0.55rem',
                                                                         borderRadius: '0.4rem',
                                                                         border: '1px solid #e2e8f0',
                                                                         backgroundColor: '#f8fafc',
                                                                         color: '#334155',
-                                                                        fontSize: '0.72rem',
+                                                                        fontSize: isNarrowMobile ? '0.68rem' : '0.72rem',
                                                                         fontWeight: 700,
                                                                         cursor: 'pointer'
                                                                     }}
@@ -792,7 +934,7 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
 
                                                     {/* Nota informativa debajo del Segundo Pago auto-completado */}
                                                     {isAutoFilled && (
-                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem', fontSize: '0.74rem' }}>
+                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.25rem', marginTop: '0.5rem', fontSize: '0.74rem' }}>
                                                             <span style={{ color: '#059669', fontWeight: 600 }}>
                                                                 ● Calculado para cubrir el 100%
                                                             </span>
@@ -812,7 +954,8 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                                                             style={{
                                                                 width: '100%', padding: '0.45rem 0.65rem', borderRadius: '0.5rem',
                                                                 border: '1px solid #e2e8f0', fontSize: '0.8rem',
-                                                                marginTop: '0.55rem', outline: 'none', backgroundColor: '#f8fafc'
+                                                                marginTop: '0.55rem', outline: 'none', backgroundColor: '#f8fafc',
+                                                                minWidth: 0, maxWidth: '100%', boxSizing: 'border-box'
                                                             }}
                                                         />
                                                     )}
@@ -839,7 +982,9 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                                                             display: 'flex',
                                                             alignItems: 'center',
                                                             justifyContent: 'space-between',
-                                                            gap: '0.6rem'
+                                                            gap: '0.6rem',
+                                                            flexWrap: 'wrap',
+                                                            minWidth: 0
                                                         }}>
                                                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', minWidth: 0 }}>
                                                                 <span style={{
@@ -868,7 +1013,8 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                                                                     fontSize: '0.7rem',
                                                                     fontWeight: 700,
                                                                     whiteSpace: 'nowrap',
-                                                                    flexShrink: 0
+                                                                    flexShrink: 0,
+                                                                    marginLeft: 'auto'
                                                                 }}>
                                                                     Auto-asignado ✓
                                                                 </span>
@@ -889,7 +1035,8 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                                                                         fontWeight: 700,
                                                                         cursor: 'pointer',
                                                                         whiteSpace: 'nowrap',
-                                                                        flexShrink: 0
+                                                                        flexShrink: 0,
+                                                                        marginLeft: 'auto'
                                                                     }}
                                                                 >
                                                                     Completar
@@ -910,11 +1057,12 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                                         onClick={addMixtoPayment}
                                         style={{
                                             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem',
-                                            width: '100%', padding: '0.68rem',
+                                            width: '100%', minWidth: 0, padding: isNarrowMobile ? '0.55rem' : '0.68rem',
                                             border: '1.5px dashed #cbd5e1', borderRadius: '0.75rem',
                                             backgroundColor: '#f8fafc', cursor: 'pointer',
-                                            fontSize: '0.82rem', fontWeight: 700, color: '#475569',
+                                            fontSize: isNarrowMobile ? '0.76rem' : '0.82rem', fontWeight: 700, color: '#475569',
                                             transition: 'all 0.15s',
+                                            boxSizing: 'border-box',
                                             gridArea: isCompactDesktop ? 'add' : undefined
                                         }}
                                         onMouseEnter={e => { e.currentTarget.style.borderColor = '#2563eb'; e.currentTarget.style.color = '#2563eb'; }}
@@ -926,7 +1074,7 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
 
                                 {/* Resumen de cobertura total */}
                                 <div style={{
-                                    padding: '0.75rem 0.95rem',
+                                    padding: isNarrowMobile ? '0.65rem 0.75rem' : '0.75rem 0.95rem',
                                     borderRadius: '0.8rem',
                                     backgroundColor: mixtoCubierto ? '#ecfdf5' : '#fef2f2',
                                     border: `1px solid ${mixtoCubierto ? '#bbf7d0' : '#fecaca'}`,
@@ -934,6 +1082,8 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                                     alignItems: 'center',
                                     justifyContent: 'space-between',
                                     gap: '0.6rem',
+                                    flexWrap: 'wrap',
+                                    minWidth: 0,
                                     gridArea: isCompactDesktop ? 'summary' : undefined
                                 }}>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
@@ -955,7 +1105,7 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                                             </p>
                                         </div>
                                     </div>
-                                    <span style={{ fontSize: '0.75rem', fontWeight: 800, color: mixtoCubierto ? '#059669' : '#dc2626', whiteSpace: 'nowrap' }}>
+                                    <span style={{ fontSize: '0.75rem', fontWeight: 800, color: mixtoCubierto ? '#059669' : '#dc2626', whiteSpace: isNarrowMobile ? 'normal' : 'nowrap', marginLeft: isNarrowMobile ? '2rem' : undefined }}>
                                         {mixtoCubierto
                                             ? (excedenteUsd > 0.01 ? `+$${excedenteUsd.toFixed(2)}` : 'Diferencia: 0,00')
                                             : `Falta $${mixtoRestanteUsd.toFixed(2)}`}
@@ -971,11 +1121,11 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                         disabled={isConfirmDisabled}
                         style={{
                             width: '100%',
-                            padding: isCompactDesktop ? '0.6rem 0.75rem' : '1rem',
+                            padding: isCompactDesktop ? '0.6rem 0.75rem' : isNarrowMobile ? '0.85rem' : '1rem',
                             backgroundColor: confirmBtnBg,
                             color: confirmBtnColor,
                             border: 'none', borderRadius: isCompactDesktop ? '0.5rem' : '0.75rem',
-                            fontSize: isCompactDesktop ? '0.8rem' : '1.1rem', fontWeight: 700,
+                            fontSize: isCompactDesktop ? '0.8rem' : isNarrowMobile ? '1rem' : '1.1rem', fontWeight: 700,
                             cursor: isConfirmDisabled ? 'not-allowed' : 'pointer',
                             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
                             transition: 'all 0.15s',
