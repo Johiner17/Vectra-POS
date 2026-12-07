@@ -355,7 +355,9 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                             gridTemplateColumns: 'minmax(0, 0.9fr) minmax(0, 1.3fr)',
                             gridTemplateAreas: isMixto
                                 ? '"header header" "total methods" "mixto mixto" "confirm confirm"'
-                                : '"header header" "total methods" "amount confirm"',
+                                : esPagoInsuficiente
+                                    ? '"header header" "total methods" "amount amount" "confirm confirm"'
+                                    : '"header header" "total methods" "amount confirm"',
                             columnGap: '1rem',
                             rowGap: '0.75rem',
                             alignContent: isMixto ? 'start' : 'center',
