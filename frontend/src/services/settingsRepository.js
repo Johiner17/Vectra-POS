@@ -14,6 +14,8 @@ export const DEFAULT_CONFIG = {
     prefijo_factura: 'VEC',
     redondeo_bs: '2',
     permitir_venta_sin_stock: '0',
+    pos_vibracion_activa: true,
+    pos_vibracion_duracion: 'normal',
     empresa_encabezado_ticket: '',
     empresa_pie_ticket: 'Gracias por su compra',
 };

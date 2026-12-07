@@ -3,7 +3,7 @@ import toast from 'react-hot-toast';
 import {
     Save, Building2, Receipt, Database, Download, Upload, Share2,
     FileSpreadsheet, Loader2, ChevronDown, ChevronRight, ShieldCheck, AlertTriangle,
-    FolderOpen, FolderCheck, FolderX, Lock, KeyRound
+    FolderOpen, FolderCheck, FolderX, Lock, KeyRound, Smartphone
 } from 'lucide-react';
 import { settingsRepository } from '../services/settingsRepository';
 import { backupService } from '../services/backupService';
@@ -105,7 +105,7 @@ const Settings = () => {
     const [originalConfig, setOriginalConfig] = useState({});
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
-    const [openSections, setOpenSections] = useState({ backups: true, seguridad: true, empresa: true });
+    const [openSections, setOpenSections] = useState({ backups: true, seguridad: true, empresa: true, interaccion: true });
     const [backupStatus, setBackupStatus] = useState(null);
     const [busyBackup, setBusyBackup] = useState(false);
     const [pendingRestoreFile, setPendingRestoreFile] = useState(null);
@@ -934,6 +934,85 @@ const Settings = () => {
                                     style={{ display: 'none' }}
                                 />
                             </div>
+                        </div>
+                    )}
+                </div>
+
+                {/* ==== SECCIÓN: INTERACCIÓN DEL POS ==== */}
+                <div>
+                    <SectionHeader
+                        icon={Smartphone}
+                        title="Interacción en Punto de Venta"
+                        description="Respuesta táctil al seleccionar productos en el móvil"
+                        isOpen={openSections.interaccion}
+                        onToggle={() => toggleSection('interaccion')}
+                    />
+                    {openSections.interaccion && (
+                        <div style={sectionBody}>
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '1rem',
+                                    padding: '0.9rem 1rem',
+                                    borderRadius: '0.875rem',
+                                    backgroundColor: config.pos_vibracion_activa ? '#eff6ff' : '#f8fafc',
+                                    border: `1px solid ${config.pos_vibracion_activa ? '#bfdbfe' : '#e2e8f0'}`,
+                                    marginBottom: '1rem',
+                                }}
+                            >
+                                <div style={{ minWidth: 0 }}>
+                                    <span style={{ display: 'block', fontSize: '0.9rem', fontWeight: 700, color: '#0f172a' }}>
+                                        Vibrar al tocar productos
+                                    </span>
+                                    <span style={{ display: 'block', fontSize: '0.75rem', color: '#475569', marginTop: '0.22rem', lineHeight: 1.4 }}>
+                                        Da una confirmación táctil al seleccionar un producto del catálogo.
+                                    </span>
+                                </div>
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    aria-label="Vibración al tocar productos"
+                                    aria-checked={Boolean(config.pos_vibracion_activa)}
+                                    onClick={() => updateField('pos_vibracion_activa', !config.pos_vibracion_activa)}
+                                    style={{
+                                        width: '44px', height: '24px', borderRadius: '999px',
+                                        backgroundColor: config.pos_vibracion_activa ? '#2563eb' : '#cbd5e1',
+                                        position: 'relative', border: 'none', cursor: 'pointer',
+                                        transition: 'background-color 0.2s', flexShrink: 0, padding: 0,
+                                    }}
+                                >
+                                    <span style={{
+                                        position: 'absolute', top: '3px',
+                                        left: config.pos_vibracion_activa ? '23px' : '3px',
+                                        width: '18px', height: '18px', borderRadius: '50%',
+                                        backgroundColor: 'white', boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+                                        transition: 'left 0.2s',
+                                    }} />
+                                </button>
+                            </div>
+                            <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: '#334155', marginBottom: '0.375rem' }}>
+                                Duración de la vibración
+                            </label>
+                            <select
+                                value={config.pos_vibracion_duracion || 'normal'}
+                                onChange={(event) => updateField('pos_vibracion_duracion', event.target.value)}
+                                disabled={!config.pos_vibracion_activa}
+                                style={{
+                                    ...inputStyle,
+                                    maxWidth: '280px',
+                                    opacity: config.pos_vibracion_activa ? 1 : 0.6,
+                                    cursor: config.pos_vibracion_activa ? 'pointer' : 'not-allowed',
+                                }}
+                            >
+                                <option value="breve">Breve · 15 ms</option>
+                                <option value="normal">Normal · 30 ms</option>
+                                <option value="larga">Larga · 50 ms</option>
+                            </select>
+                            <p style={{ margin: '0.35rem 0 0', fontSize: '0.72rem', color: '#64748b' }}>
+                                Depende de que el navegador y el dispositivo admitan vibración.
+                            </p>
                         </div>
                     )}
                 </div>

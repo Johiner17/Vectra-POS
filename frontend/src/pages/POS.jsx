@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import CheckoutModal from '../components/CheckoutModal';
 import { productRepository } from '../services/productRepository';
 import { currencyRepository } from '../services/currencyRepository';
+import { settingsRepository } from '../services/settingsRepository';
 import { backupService } from '../services/backupService';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { formatBs } from '../utils/formatters';
@@ -43,11 +44,50 @@ const POS = () => {
         useImage: false,
         image: ''
     });
+    const [hapticConfig, setHapticConfig] = useState({ enabled: true, duration: 'normal' });
     const searchRef = useRef(null);
+
+    const triggerProductVibration = () => {
+        if (!isMobile || !hapticConfig.enabled || typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+        const durations = { breve: 15, normal: 30, larga: 50 };
+        navigator.vibrate(durations[hapticConfig.duration] || durations.normal);
+    };
 
     useEffect(() => {
         productsRef.current = products;
     }, [products]);
+
+    useEffect(() => {
+        let isMounted = true;
+        const applyHapticConfig = (config = {}) => {
+            if (!isMounted) return;
+            setHapticConfig({
+                enabled: config.pos_vibracion_activa !== false,
+                duration: ['breve', 'normal', 'larga'].includes(config.pos_vibracion_duracion)
+                    ? config.pos_vibracion_duracion
+                    : 'normal',
+            });
+        };
+        const loadHapticConfig = () => {
+            settingsRepository.getConfig()
+                .then(applyHapticConfig)
+                .catch((error) => console.error('No se pudo cargar la configuración de vibración del POS', error));
+        };
+        const handleConfigUpdated = (event) => {
+            if (event.detail) {
+                applyHapticConfig(event.detail);
+            } else {
+                loadHapticConfig();
+            }
+        };
+
+        loadHapticConfig();
+        window.addEventListener('vectra:config-updated', handleConfigUpdated);
+        return () => {
+            isMounted = false;
+            window.removeEventListener('vectra:config-updated', handleConfigUpdated);
+        };
+    }, []);
 
     useEffect(() => {
         if (!contextMenu) return;
@@ -212,7 +252,7 @@ const POS = () => {
         longPressTimerRef.current = setTimeout(async () => {
             clearLongPressTimers();
             justEnteredReorderRef.current = true;
-            if (navigator.vibrate) navigator.vibrate(45);
+            triggerProductVibration();
             await enterReorderMode();
             toast('Modo reordenar activo · Arrastra o usa las flechas', { icon: '↕️', duration: 3500 });
             setTimeout(() => {
@@ -286,6 +326,8 @@ const POS = () => {
             toast.error('Sin stock disponible');
             return;
         }
+
+        triggerProductVibration();
 
         const options = Array.isArray(product.opciones) ? product.opciones : [];
         if (options.length > 0) {
@@ -1033,7 +1075,6 @@ const POS = () => {
                                     boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)',
                                     display: 'flex',
                                     flexDirection: 'column',
-                                    justifyContent: 'space-between',
                                     userSelect: 'none',
                                     WebkitUserSelect: 'none',
                                     WebkitTouchCallout: 'none',
@@ -1074,11 +1115,11 @@ const POS = () => {
                                 {!isReorderMode && qtyInCart > 0 && (
                                     <div style={{
                                         position: 'absolute',
-                                        top: '-8px',
-                                        right: '-8px',
-                                        minWidth: '24px',
-                                        height: '24px',
-                                        padding: '0 6px',
+                                        top: isMobile ? '-8px' : '0.5rem',
+                                        right: isMobile ? '-8px' : '0.5rem',
+                                        minWidth: isMobile ? '24px' : '26px',
+                                        height: isMobile ? '24px' : '26px',
+                                        padding: isMobile ? '0 6px' : (qtyInCart > 9 ? '0 6px' : '0'),
                                         borderRadius: '999px',
                                         backgroundColor: '#2563eb',
                                         color: 'white',
@@ -1150,13 +1191,17 @@ const POS = () => {
                                     </p>
 
                                     {/* Precio USD + Bs en la misma línea */}
-                                    <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '0.35rem', marginBottom: '0.625rem' }}>
-                                        <span style={{ fontSize: '1rem', fontWeight: 800, color: '#2563eb' }}>
-                                            {productOptions.length > 0 ? 'Desde ' : ''}
+                                    <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: productOptions.length > 0 ? '0.2rem' : '0.35rem', marginBottom: '0.25rem' }}>
+                                        <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: '0.15rem', fontSize: productOptions.length > 0 ? '0.9rem' : '1rem', fontWeight: 800, color: '#2563eb' }}>
+                                            {productOptions.length > 0 && (
+                                                <span style={{ fontSize: '0.58rem', fontWeight: 600, color: '#64748b' }}>
+                                                    Desde
+                                                </span>
+                                            )}
                                             ${(startingPrice / 100).toFixed(2)}
                                         </span>
                                         {tasaBcv > 0 && (
-                                            <span style={{ fontSize: '0.72rem', fontWeight: 600, color: '#16a34a' }}>
+                                            <span style={{ fontSize: productOptions.length > 0 ? '0.64rem' : '0.72rem', fontWeight: 600, color: '#16a34a' }}>
                                                 Bs. {formatBs((startingPrice / 100) * tasaBcv)}
                                             </span>
                                         )}
@@ -1164,7 +1209,7 @@ const POS = () => {
                                 </div>
 
                                 {/* Fila inferior: Stock + Stepper / Botón + */}
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.35rem', paddingTop: '0.25rem' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.35rem' }}>
                                     {product.sin_control_stock ? (
                                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.72rem', fontWeight: 600, color: '#16a34a' }}>
                                             <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#16a34a', display: 'inline-block' }} />
@@ -1444,6 +1489,7 @@ const POS = () => {
                                 <div
                                     key={option.nombre}
                                     style={{
+                                        position: 'relative',
                                         display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
                                         gap: isMobile ? '0.85rem' : '0.65rem',
                                         minHeight: isMobile ? '190px' : '155px',
@@ -1455,6 +1501,23 @@ const POS = () => {
                                         transition: 'border-color 0.15s, background-color 0.15s, box-shadow 0.15s'
                                     }}
                                 >
+                                    {optionQuantities[option.nombre] > 0 && (
+                                        <span
+                                            aria-hidden="true"
+                                            style={{
+                                                position: 'absolute', top: '0.55rem', right: '0.55rem',
+                                                minWidth: isMobile ? '24px' : '20px',
+                                                height: isMobile ? '24px' : '20px',
+                                                padding: '0 0.4rem', borderRadius: '999px',
+                                                backgroundColor: '#2563eb', color: 'white',
+                                                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                fontSize: isMobile ? '0.7rem' : '0.6rem',
+                                                fontWeight: 700, lineHeight: 1
+                                            }}
+                                        >
+                                            {optionQuantities[option.nombre]}
+                                        </span>
+                                    )}
                                     <button
                                         type="button"
                                         onClick={() => changeOptionQuantity(option, 1)}
@@ -1466,24 +1529,12 @@ const POS = () => {
                                         }}
                                     >
                                         <span style={{
-                                            display: 'flex',
-                                            flexDirection: isMobile ? 'column' : 'row',
-                                            alignItems: isMobile ? 'flex-start' : 'center',
-                                            justifyContent: 'space-between',
-                                            gap: '0.35rem', color: '#0f172a',
+                                            display: 'block',
+                                            paddingRight: optionQuantities[option.nombre] > 0 ? '1.75rem' : 0,
+                                            color: '#0f172a',
                                             fontSize: isMobile ? '1rem' : '0.85rem', fontWeight: 700
                                         }}>
                                             <span>{option.nombre}</span>
-                                            {optionQuantities[option.nombre] > 0 && (
-                                                <span style={{
-                                                    padding: '0.18rem 0.5rem', borderRadius: '999px',
-                                                    backgroundColor: '#2563eb', color: 'white',
-                                                    fontSize: isMobile ? '0.65rem' : '0.55rem',
-                                                    fontWeight: 700, whiteSpace: 'nowrap'
-                                                }}>
-                                                    Seleccionada
-                                                </span>
-                                            )}
                                         </span>
                                         <span style={{ whiteSpace: 'nowrap' }}>
                                             <strong style={{
