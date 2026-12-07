@@ -431,6 +431,13 @@ const POS = () => {
     const subtotal = calculateSubtotal();
     const iva = calculateIva();
     const total = subtotal + iva;
+    const selectedOptionCount = Object.values(optionQuantities)
+        .reduce((sum, quantity) => sum + Number(quantity || 0), 0);
+    const selectedOptionTotalUsd = productForOptions
+        ? productForOptions.opciones.reduce((sum, option) =>
+            sum + (Number(option.precio_venta_usd_centavos || 0) / 100) *
+            Number(optionQuantities[option.nombre] || 0), 0)
+        : 0;
 
     const handleCheckoutSuccess = async () => {
         setCart([]);
@@ -1379,31 +1386,41 @@ const POS = () => {
                     onClick={closeProductOptions}
                     style={{
                         position: 'fixed', inset: 0, zIndex: 9999,
-                        backgroundColor: 'rgba(15, 23, 42, 0.55)',
-                        backdropFilter: 'blur(4px)',
+                        backgroundColor: 'rgba(15, 23, 42, 0.5)',
+                        backdropFilter: 'blur(6px)',
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        padding: '1rem'
+                        padding: isMobile ? '1rem' : '1.5rem'
                     }}
                 >
                     <div
                         onClick={(event) => event.stopPropagation()}
                         style={{
-                            width: 'min(460px, 100%)', maxHeight: '88dvh', display: 'flex',
-                            flexDirection: 'column', overflow: 'hidden',
-                            backgroundColor: 'white', borderRadius: '1.25rem', padding: '1.25rem',
-                            boxShadow: '0 25px 60px rgba(0,0,0,0.2)'
+                            width: isMobile ? 'min(650px, 100%)' : 'min(510px, 100%)',
+                            maxHeight: '88dvh', display: 'flex', flexDirection: 'column',
+                            overflow: 'hidden', backgroundColor: 'white',
+                            borderRadius: isMobile ? '1.75rem' : '1rem',
+                            boxShadow: '0 28px 80px rgba(15, 23, 42, 0.28)',
+                            border: '1px solid rgba(226, 232, 240, 0.9)'
                         }}
                     >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', marginBottom: '1rem' }}>
-                            <div>
-                                <h3 style={{ margin: 0, color: '#0f172a', fontSize: '1.1rem', fontWeight: 800 }}>
+                        <div style={{
+                            display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
+                            gap: '1rem', padding: isMobile ? '1.4rem 1.4rem 1rem' : '1.25rem 1.25rem 1rem',
+                            borderBottom: '1px solid #f1f5f9', flexShrink: 0
+                        }}>
+                            <div style={{ minWidth: 0 }}>
+                                <h3 style={{
+                                    margin: 0, color: '#0f172a',
+                                    fontSize: isMobile ? '1.55rem' : '1.15rem',
+                                    lineHeight: 1.2, fontWeight: 800, letterSpacing: '-0.035em'
+                                }}>
                                     Selecciona las opciones
                                 </h3>
-                                <p style={{ margin: '0.3rem 0 0', color: '#64748b', fontSize: '0.85rem' }}>
+                                <p style={{ margin: '0.45rem 0 0', color: '#475569', fontSize: isMobile ? '1rem' : '0.85rem' }}>
                                     {productForOptions.nombre}
                                 </p>
                                 {!productForOptions.sin_control_stock && (
-                                    <p style={{ margin: '0.3rem 0 0', color: '#64748b', fontSize: '0.75rem' }}>
+                                    <p style={{ margin: '0.4rem 0 0', color: '#64748b', fontSize: isMobile ? '0.8rem' : '0.72rem' }}>
                                         Disponible: {Math.max(0, Number(productForOptions.stock_actual || 0) - cart
                                             .filter((item) => Number(item.id) === Number(productForOptions.id))
                                             .reduce((total, item) => total + item.quantity, 0))}
@@ -1415,68 +1432,108 @@ const POS = () => {
                                 onClick={closeProductOptions}
                                 aria-label="Cerrar opciones"
                                 style={{
-                                    width: '32px', height: '32px', border: 'none', borderRadius: '50%',
-                                    backgroundColor: '#f1f5f9', color: '#475569', cursor: 'pointer',
+                                    width: isMobile ? '52px' : '34px', height: isMobile ? '52px' : '34px',
+                                    border: 'none', borderRadius: '50%',
+                                    backgroundColor: '#f1f3ff', color: '#475569', cursor: 'pointer',
                                     display: 'flex', alignItems: 'center', justifyContent: 'center'
                                 }}
                             >
-                                <X size={17} />
+                                <X size={isMobile ? 24 : 18} />
                             </button>
                         </div>
-                        <div className="light-scroll" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', overflowY: 'auto', padding: '0.15rem 0.15rem 0.75rem' }}>
+                        <div className="light-scroll" style={{
+                            display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                            alignContent: 'start', gap: isMobile ? '0.85rem' : '0.65rem',
+                            overflowY: 'auto', padding: isMobile ? '1.1rem 1.4rem' : '1rem 1.25rem'
+                        }}>
                             {productForOptions.opciones.map((option) => (
                                 <div
                                     key={option.nombre}
                                     style={{
-                                        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                                        gap: '0.75rem', padding: '0.65rem 0.75rem',
-                                        border: `1px solid ${optionQuantities[option.nombre] ? '#93c5fd' : '#e2e8f0'}`,
-                                        borderRadius: '0.85rem',
-                                        backgroundColor: optionQuantities[option.nombre] ? '#eff6ff' : 'white',
-                                        transition: 'border-color 0.15s, background-color 0.15s'
+                                        display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
+                                        gap: isMobile ? '0.85rem' : '0.65rem',
+                                        minHeight: isMobile ? '190px' : '155px',
+                                        padding: isMobile ? '0.9rem' : '0.75rem',
+                                        border: `${optionQuantities[option.nombre] ? '2px' : '1px'} solid ${optionQuantities[option.nombre] ? '#2563eb' : '#cbd5e1'}`,
+                                        borderRadius: isMobile ? '1.25rem' : '0.8rem',
+                                        backgroundColor: optionQuantities[option.nombre] ? '#f8faff' : 'white',
+                                        boxShadow: optionQuantities[option.nombre] ? '0 3px 12px rgba(37, 99, 235, 0.08)' : 'none',
+                                        transition: 'border-color 0.15s, background-color 0.15s, box-shadow 0.15s'
                                     }}
                                 >
                                     <button
                                         type="button"
                                         onClick={() => changeOptionQuantity(option, 1)}
                                         style={{
-                                            display: 'flex', flex: 1, justifyContent: 'space-between',
-                                            alignItems: 'center', gap: '0.5rem', padding: 0,
-                                            border: 'none', background: 'transparent', cursor: 'pointer',
-                                            textAlign: 'left', minWidth: 0
+                                            display: 'flex', flexDirection: 'column', alignItems: 'stretch',
+                                            gap: '0.7rem', padding: 0, border: 'none',
+                                            background: 'transparent', cursor: 'pointer', textAlign: 'left',
+                                            minWidth: 0, flex: 1
                                         }}
                                     >
-                                        <span style={{ color: '#1e293b', fontWeight: 700 }}>{option.nombre}</span>
-                                        <span style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                                            <strong style={{ display: 'block', color: '#2563eb' }}>
+                                        <span style={{
+                                            display: 'flex',
+                                            flexDirection: isMobile ? 'column' : 'row',
+                                            alignItems: isMobile ? 'flex-start' : 'center',
+                                            justifyContent: 'space-between',
+                                            gap: '0.35rem', color: '#0f172a',
+                                            fontSize: isMobile ? '1rem' : '0.85rem', fontWeight: 700
+                                        }}>
+                                            <span>{option.nombre}</span>
+                                            {optionQuantities[option.nombre] > 0 && (
+                                                <span style={{
+                                                    padding: '0.18rem 0.5rem', borderRadius: '999px',
+                                                    backgroundColor: '#2563eb', color: 'white',
+                                                    fontSize: isMobile ? '0.65rem' : '0.55rem',
+                                                    fontWeight: 700, whiteSpace: 'nowrap'
+                                                }}>
+                                                    Seleccionada
+                                                </span>
+                                            )}
+                                        </span>
+                                        <span style={{ whiteSpace: 'nowrap' }}>
+                                            <strong style={{
+                                                display: 'block', color: '#2563eb',
+                                                fontSize: isMobile ? '1.4rem' : '1.05rem',
+                                                lineHeight: 1.15, fontWeight: 800
+                                            }}>
                                                 ${(Number(option.precio_venta_usd_centavos) / 100).toFixed(2)}
                                             </strong>
                                             {tasaBcv > 0 && (
-                                                <small style={{ color: '#16a34a', fontWeight: 600 }}>
+                                                <small style={{
+                                                    color: '#047857', fontWeight: 700,
+                                                    fontSize: isMobile ? '0.75rem' : '0.62rem'
+                                                }}>
                                                     Bs. {formatBs((Number(option.precio_venta_usd_centavos) / 100) * tasaBcv)}
                                                 </small>
                                             )}
                                         </span>
                                     </button>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
+                                    <div style={{
+                                        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                                        gap: '0.35rem', padding: '0.3rem',
+                                        border: '1px solid #e2e8f0', borderRadius: '0.85rem',
+                                        backgroundColor: 'white', flexShrink: 0
+                                    }}>
                                         <button
                                             type="button"
                                             onClick={() => changeOptionQuantity(option, -1)}
                                             disabled={!optionQuantities[option.nombre]}
                                             aria-label={`Quitar una opción ${option.nombre}`}
                                             style={{
-                                                width: '30px', height: '30px', border: '1px solid #e2e8f0',
-                                                borderRadius: '0.55rem', backgroundColor: 'white',
+                                                width: isMobile ? '38px' : '32px', height: isMobile ? '38px' : '32px',
+                                                border: 'none', borderRadius: '0.65rem',
+                                                backgroundColor: '#f1f3ff',
                                                 color: optionQuantities[option.nombre] ? '#334155' : '#cbd5e1',
                                                 cursor: optionQuantities[option.nombre] ? 'pointer' : 'not-allowed',
                                                 display: 'flex', alignItems: 'center', justifyContent: 'center'
                                             }}
                                         >
-                                            <Minus size={14} />
+                                            <Minus size={isMobile ? 17 : 14} />
                                         </button>
                                         <span aria-live="polite" style={{
-                                            minWidth: '20px', textAlign: 'center',
-                                            fontSize: '0.9rem', fontWeight: 800, color: '#0f172a'
+                                            minWidth: '22px', textAlign: 'center',
+                                            fontSize: isMobile ? '1rem' : '0.85rem', fontWeight: 800, color: '#0f172a'
                                         }}>
                                             {optionQuantities[option.nombre] || 0}
                                         </span>
@@ -1485,44 +1542,68 @@ const POS = () => {
                                             onClick={() => changeOptionQuantity(option, 1)}
                                             aria-label={`Agregar una opción ${option.nombre}`}
                                             style={{
-                                                width: '30px', height: '30px', border: 'none',
-                                                borderRadius: '0.55rem', backgroundColor: '#2563eb',
+                                                width: isMobile ? '38px' : '32px', height: isMobile ? '38px' : '32px',
+                                                border: 'none', borderRadius: '0.65rem', backgroundColor: '#2563eb',
                                                 color: 'white', cursor: 'pointer',
                                                 display: 'flex', alignItems: 'center', justifyContent: 'center'
                                             }}
                                         >
-                                            <Plus size={14} />
+                                            <Plus size={isMobile ? 19 : 15} />
                                         </button>
                                     </div>
                                 </div>
                             ))}
                         </div>
                         <div style={{
-                            borderTop: '1px solid #f1f5f9', paddingTop: '0.85rem', marginTop: '0.25rem',
-                            display: 'flex', flexDirection: 'column', gap: '0.75rem', flexShrink: 0
+                            borderTop: '1px solid #dbeafe',
+                            padding: isMobile ? '1rem 1.4rem 1.4rem' : '0.85rem 1.25rem 1.1rem',
+                            display: 'flex', flexDirection: 'column', gap: isMobile ? '1rem' : '0.75rem',
+                            backgroundColor: '#fbfcff', flexShrink: 0
                         }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
-                                <span style={{ color: '#64748b', fontSize: '0.85rem', fontWeight: 600 }}>
-                                    {Object.values(optionQuantities).reduce((total, quantity) => total + Number(quantity || 0), 0)} seleccionadas
+                            <div style={{
+                                display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
+                                gap: '1rem', color: '#0f172a'
+                            }}>
+                                <span style={{
+                                    color: '#475569', fontSize: isMobile ? '0.9rem' : '0.7rem',
+                                    fontWeight: 500, maxWidth: '45%'
+                                }}>
+                                    {selectedOptionCount} {selectedOptionCount === 1 ? 'unidad seleccionada' : 'unidades seleccionadas'}
                                 </span>
-                                <strong style={{ color: '#1e293b', fontSize: '0.95rem' }}>
-                                    ${productForOptions.opciones.reduce((total, option) =>
-                                        total + (Number(option.precio_venta_usd_centavos || 0) / 100) *
-                                        Number(optionQuantities[option.nombre] || 0), 0).toFixed(2)}
-                                </strong>
+                                <div style={{ textAlign: 'right', minWidth: 0 }}>
+                                    <span style={{ color: '#64748b', fontSize: isMobile ? '0.8rem' : '0.68rem', marginRight: '0.4rem' }}>
+                                        Total
+                                    </span>
+                                    <strong style={{ color: '#0f172a', fontSize: isMobile ? '1rem' : '0.9rem', whiteSpace: 'nowrap' }}>
+                                        ${selectedOptionTotalUsd.toFixed(2)}
+                                    </strong>
+                                    {tasaBcv > 0 && (
+                                        <span style={{
+                                            color: '#047857', fontSize: isMobile ? '0.8rem' : '0.68rem',
+                                            fontWeight: 700, display: isMobile ? 'block' : 'inline',
+                                            marginLeft: isMobile ? 0 : '0.4rem'
+                                        }}>
+                                            / Bs. {formatBs(selectedOptionTotalUsd * tasaBcv)}
+                                        </span>
+                                    )}
+                                </div>
                             </div>
                             <button
                                 type="button"
                                 onClick={confirmProductOptions}
-                                disabled={!Object.values(optionQuantities).some((quantity) => Number(quantity) > 0)}
+                                disabled={selectedOptionCount === 0}
                                 style={{
-                                    width: '100%', padding: '0.85rem 1rem',
-                                    backgroundColor: Object.values(optionQuantities).some((quantity) => Number(quantity) > 0) ? '#2563eb' : '#e2e8f0',
-                                    color: Object.values(optionQuantities).some((quantity) => Number(quantity) > 0) ? 'white' : '#94a3b8',
-                                    border: 'none', borderRadius: '0.8rem', fontSize: '0.9rem',
-                                    fontWeight: 800, cursor: Object.values(optionQuantities).some((quantity) => Number(quantity) > 0) ? 'pointer' : 'not-allowed'
+                                    width: '100%', padding: isMobile ? '0.95rem 1rem' : '0.7rem 1rem',
+                                    backgroundColor: selectedOptionCount > 0 ? '#2563eb' : '#e2e8f0',
+                                    color: selectedOptionCount > 0 ? 'white' : '#94a3b8',
+                                    border: 'none', borderRadius: isMobile ? '1rem' : '0.6rem',
+                                    fontSize: isMobile ? '1rem' : '0.8rem', fontWeight: 800,
+                                    cursor: selectedOptionCount > 0 ? 'pointer' : 'not-allowed',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                    gap: '0.5rem', boxShadow: selectedOptionCount > 0 ? '0 5px 12px rgba(37, 99, 235, 0.22)' : 'none'
                                 }}
                             >
+                                <Check size={isMobile ? 20 : 15} />
                                 Listo
                             </button>
                         </div>
