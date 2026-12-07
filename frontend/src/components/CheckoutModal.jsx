@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, DollarSign, CreditCard, Banknote, Smartphone, Check, Plus, Trash2, Shuffle, ArrowDown, ChevronDown } from 'lucide-react';
+import { X, DollarSign, CreditCard, Banknote, Smartphone, Check, Plus, Trash2, Shuffle, ArrowDown, ChevronDown, AlertTriangle } from 'lucide-react';
 
 /** Icono del logo de Binance (diamante / rombo) en estilo outline coherente con lucide-react */
 const BinanceIcon = ({ size = 16, color = 'currentColor' }) => (
@@ -483,35 +483,176 @@ const CheckoutModal = ({ isOpen, onClose, cart, totalUsd, tasaBcv, onSuccess }) 
                                 }}>
                                     Monto Recibido ({isBs ? 'Bs.' : 'USD'})
                                 </label>
-                                <input
-                                    type="number"
-                                    step="0.01"
-                                    value={montoRecibido}
-                                    onChange={e => setMontoRecibido(e.target.value)}
-                                    placeholder={isBs ? totalBs.toFixed(2) : totalUsd.toFixed(2)}
-                                    style={{
-                                        width: '100%', padding: isCompactDesktop ? '0.55rem 0.65rem' : '0.75rem',
+                                {isBs ? (
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        value={montoRecibido}
+                                        onChange={e => setMontoRecibido(e.target.value)}
+                                        placeholder={totalBs.toFixed(2)}
+                                        style={{
+                                            width: '100%', padding: isCompactDesktop ? '0.55rem 0.65rem' : '0.75rem',
+                                            border: `2px solid ${esPagoInsuficiente ? '#ef4444' : vuelto > 0 ? '#16a34a' : '#e2e8f0'}`,
+                                            borderRadius: '0.5rem',
+                                            fontSize: isCompactDesktop ? '0.9rem' : '1.125rem', textAlign: 'right',
+                                            outline: 'none', transition: 'border-color 0.15s',
+                                            backgroundColor: esPagoInsuficiente ? '#fff5f5' : 'white'
+                                        }}
+                                    />
+                                ) : (
+                                    <div style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: isNarrowMobile ? '0.4rem' : '0.6rem',
+                                        width: '100%',
+                                        minWidth: 0,
+                                        padding: isCompactDesktop ? '0.45rem 0.55rem' : '0.6rem 0.75rem',
                                         border: `2px solid ${esPagoInsuficiente ? '#ef4444' : vuelto > 0 ? '#16a34a' : '#e2e8f0'}`,
-                                        borderRadius: '0.5rem',
-                                        fontSize: isCompactDesktop ? '0.9rem' : '1.125rem', textAlign: 'right',
-                                        outline: 'none', transition: 'border-color 0.15s',
-                                        backgroundColor: esPagoInsuficiente ? '#fff5f5' : 'white'
-                                    }}
-                                />
+                                        borderRadius: '0.75rem',
+                                        backgroundColor: esPagoInsuficiente ? '#fff5f5' : '#f8fafc',
+                                        boxSizing: 'border-box',
+                                    }}>
+                                        <span style={{
+                                            flexShrink: 0,
+                                            color: '#94a3b8',
+                                            fontSize: isCompactDesktop ? '1rem' : '1.2rem',
+                                            fontWeight: 700,
+                                        }}>$</span>
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            value={montoRecibido}
+                                            onChange={e => setMontoRecibido(e.target.value)}
+                                            placeholder={totalUsd.toFixed(2)}
+                                            style={{
+                                                flex: 1,
+                                                width: '0',
+                                                minWidth: 0,
+                                                padding: 0,
+                                                border: 'none',
+                                                outline: 'none',
+                                                backgroundColor: 'transparent',
+                                                color: '#0f172a',
+                                                fontSize: isCompactDesktop ? '1rem' : '1.25rem',
+                                                fontWeight: 700,
+                                                fontVariantNumeric: 'tabular-nums',
+                                            }}
+                                        />
+                                        <span style={{
+                                            flexShrink: 0,
+                                            padding: '0.3rem 0.55rem',
+                                            borderRadius: '999px',
+                                            backgroundColor: 'white',
+                                            boxShadow: '0 1px 3px rgba(15, 23, 42, 0.08)',
+                                            color: '#475569',
+                                            fontSize: isCompactDesktop ? '0.7rem' : '0.82rem',
+                                            fontWeight: 700,
+                                            whiteSpace: 'nowrap',
+                                        }}>
+                                            ≈ Bs. {formatBs((parseFloat(montoRecibido) || 0) * tasaBcv)}
+                                        </span>
+                                    </div>
+                                )}
                                 {esPagoInsuficiente && (
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', marginTop: '0.5rem', padding: '0.5rem 0.75rem', backgroundColor: '#fef2f2', borderRadius: '0.5rem', border: '1px solid #fecaca' }}>
-                                        <span style={{ fontSize: '1rem' }}>⚠️</span>
-                                        <p style={{ color: '#dc2626', fontSize: '0.82rem', fontWeight: 600, margin: 0 }}>
-                                            Monto insuficiente — faltan <strong>{isBs ? `Bs. ${formatBs(faltante)}` : `$ ${faltante.toFixed(2)}`}</strong>
-                                        </p>
+                                    <div
+                                        role="alert"
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'space-between',
+                                            gap: isNarrowMobile ? '0.4rem' : '0.6rem',
+                                            marginTop: '0.5rem',
+                                            padding: isNarrowMobile ? '0.45rem 0.6rem' : '0.75rem 1rem',
+                                            backgroundColor: '#fef2f2',
+                                            borderRadius: '1rem',
+                                            border: '1px solid #fecaca',
+                                            color: '#b91c1c',
+                                        }}
+                                    >
+                                        <span style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: isNarrowMobile ? '0.35rem' : '0.5rem',
+                                            fontSize: isNarrowMobile ? '0.7rem' : isCompactDesktop ? '0.82rem' : '1rem',
+                                            fontWeight: 600,
+                                            minWidth: 0,
+                                            whiteSpace: 'nowrap',
+                                        }}>
+                                            <AlertTriangle size={isNarrowMobile ? 14 : isCompactDesktop ? 16 : 20} style={{ flexShrink: 0 }} />
+                                            Monto insuficiente
+                                        </span>
+                                        <span style={{ textAlign: 'right', minWidth: 0, flexShrink: 0 }}>
+                                            <strong style={{
+                                                display: 'block',
+                                                fontSize: isNarrowMobile ? '0.78rem' : isCompactDesktop ? '0.9rem' : '1.2rem',
+                                                lineHeight: 1.25,
+                                                whiteSpace: 'nowrap',
+                                            }}>
+                                                Faltan {isBs ? `Bs. ${formatBs(faltante)}` : `$ ${faltante.toFixed(2)}`}
+                                            </strong>
+                                            {tasaBcv > 0 && (
+                                                <span style={{
+                                                    display: 'block',
+                                                    marginTop: '0.1rem',
+                                                    fontSize: isNarrowMobile ? '0.64rem' : isCompactDesktop ? '0.68rem' : '0.85rem',
+                                                    color: '#ef4444',
+                                                    whiteSpace: 'nowrap',
+                                                }}>
+                                                    ≈ {isBs ? `$ ${(faltante / tasaBcv).toFixed(2)}` : `Bs. ${formatBs(faltante * tasaBcv)}`}
+                                                </span>
+                                            )}
+                                        </span>
                                     </div>
                                 )}
                                 {vuelto > 0 && !esPagoInsuficiente && (
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', marginTop: '0.5rem', padding: '0.5rem 0.75rem', backgroundColor: '#f0fdf4', borderRadius: '0.5rem', border: '1px solid #bbf7d0' }}>
-                                        <p style={{ color: '#16a34a', fontWeight: 600, fontSize: '1.125rem', margin: 0 }}>
-                                            Vuelto: <strong>{isBs ? `Bs. ${formatBs(vuelto)}` : `$ ${vuelto.toFixed(2)}`}</strong>
-                                        </p>
-                                    </div>
+                                    isBs ? (
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', marginTop: '0.5rem', padding: '0.5rem 0.75rem', backgroundColor: '#f0fdf4', borderRadius: '0.5rem', border: '1px solid #bbf7d0' }}>
+                                            <p style={{ color: '#16a34a', fontWeight: 600, fontSize: '1.125rem', margin: 0 }}>
+                                                Vuelto: <strong>Bs. {formatBs(vuelto)}</strong>
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        <div style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'space-between',
+                                            gap: '0.75rem',
+                                            flexWrap: 'wrap',
+                                            marginTop: '0.5rem',
+                                            padding: isNarrowMobile ? '0.65rem 0.75rem' : '0.75rem 1rem',
+                                            backgroundColor: '#ecfdf5',
+                                            borderRadius: '0.75rem',
+                                            border: '1px solid #a7f3d0',
+                                        }}>
+                                            <span style={{
+                                                color: '#047857',
+                                                fontSize: isCompactDesktop ? '0.85rem' : '1rem',
+                                                fontWeight: 600,
+                                            }}>Vuelto:</span>
+                                            <div style={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: '0.55rem',
+                                                marginLeft: 'auto',
+                                                flexWrap: 'wrap',
+                                            }}>
+                                                <strong style={{
+                                                    color: '#16a34a',
+                                                    fontSize: isCompactDesktop ? '1rem' : '1.25rem',
+                                                    whiteSpace: 'nowrap',
+                                                }}>$ {vuelto.toFixed(2)}</strong>
+                                                <span style={{
+                                                    padding: '0.25rem 0.55rem',
+                                                    borderRadius: '999px',
+                                                    backgroundColor: '#d1fae5',
+                                                    color: '#047857',
+                                                    fontSize: isCompactDesktop ? '0.72rem' : '0.82rem',
+                                                    fontWeight: 700,
+                                                    whiteSpace: 'nowrap',
+                                                }}>Bs. {formatBs(vuelto * tasaBcv)}</span>
+                                            </div>
+                                        </div>
+                                    )
                                 )}
                             </div>
 
