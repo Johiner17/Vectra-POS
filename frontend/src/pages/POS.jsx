@@ -19,6 +19,7 @@ const POS = () => {
     const [products, setProducts] = useState([]);
     const [cart, setCart] = useState([]);
     const [productForOptions, setProductForOptions] = useState(null);
+    const [optionQuantities, setOptionQuantities] = useState({});
     const [searchTerm, setSearchTerm] = useState('');
     const [loading, setLoading] = useState(false);
     const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
@@ -280,9 +281,10 @@ const POS = () => {
         return () => clearTimeout(timer);
     }, [searchTerm]);
 
-    const addToCart = (product, option = null) => {
+    const addToCart = (product) => {
         const options = Array.isArray(product.opciones) ? product.opciones : [];
-        if (options.length > 0 && !option) {
+        if (options.length > 0) {
+            setOptionQuantities({});
             setProductForOptions(product);
             return;
         }
@@ -291,7 +293,7 @@ const POS = () => {
             toast.error('Sin stock disponible');
             return;
         }
-        const cartKey = `${product.id}:${option ? option.nombre : 'default'}`;
+        const cartKey = `${product.id}:default`;
         setCart(prev => {
             const existing = prev.find(i => i.cartKey === cartKey);
             const totalProductQuantity = prev
@@ -307,11 +309,78 @@ const POS = () => {
             return [...prev, {
                 ...product,
                 cartKey,
-                opcion_nombre: option?.nombre || null,
-                precio_venta_usd_centavos: option?.precio_venta_usd_centavos ?? product.precio_venta_usd_centavos,
+                opcion_nombre: null,
                 quantity: 1,
             }];
         });
+    };
+
+    const closeProductOptions = () => {
+        setProductForOptions(null);
+        setOptionQuantities({});
+    };
+
+    const changeOptionQuantity = (option, delta) => {
+        const currentQuantity = Number(optionQuantities[option.nombre] || 0);
+        const nextQuantity = Math.max(0, currentQuantity + delta);
+        if (delta > 0 && !productForOptions.sin_control_stock) {
+            const alreadyInCart = cart
+                .filter((item) => Number(item.id) === Number(productForOptions.id))
+                .reduce((total, item) => total + item.quantity, 0);
+            const selectedCount = Object.values(optionQuantities)
+                .reduce((total, quantity) => total + Number(quantity || 0), 0);
+            if (alreadyInCart + selectedCount >= Number(productForOptions.stock_actual || 0)) {
+                toast.error(`Stock máximo: ${productForOptions.stock_actual}`);
+                return;
+            }
+        }
+        setOptionQuantities((prev) => ({ ...prev, [option.nombre]: nextQuantity }));
+    };
+
+    const confirmProductOptions = () => {
+        const product = productForOptions;
+        if (!product) return;
+
+        const selectedOptions = product.opciones
+            .filter((option) => Number(optionQuantities[option.nombre] || 0) > 0)
+            .map((option) => ({
+                option,
+                quantity: Number(optionQuantities[option.nombre]),
+            }));
+        const quantityToAdd = selectedOptions.reduce((total, item) => total + item.quantity, 0);
+        if (quantityToAdd === 0) return;
+
+        const alreadyInCart = cart
+            .filter((item) => Number(item.id) === Number(product.id))
+            .reduce((total, item) => total + item.quantity, 0);
+        if (!product.sin_control_stock && alreadyInCart + quantityToAdd > Number(product.stock_actual || 0)) {
+            toast.error(`Stock máximo: ${product.stock_actual}`);
+            return;
+        }
+
+        setCart((prev) => {
+            const next = [...prev];
+            for (const { option, quantity } of selectedOptions) {
+                const cartKey = `${product.id}:${option.nombre}`;
+                const existingIndex = next.findIndex((item) => item.cartKey === cartKey);
+                if (existingIndex >= 0) {
+                    next[existingIndex] = {
+                        ...next[existingIndex],
+                        quantity: next[existingIndex].quantity + quantity,
+                    };
+                } else {
+                    next.push({
+                        ...product,
+                        cartKey,
+                        opcion_nombre: option.nombre,
+                        precio_venta_usd_centavos: option.precio_venta_usd_centavos,
+                        quantity,
+                    });
+                }
+            }
+            return next;
+        });
+        closeProductOptions();
     };
 
     const updateQuantity = (cartKey, delta) => {
@@ -1303,7 +1372,7 @@ const POS = () => {
             {/* Modal de Cobro */}
             {productForOptions && (
                 <div
-                    onClick={() => setProductForOptions(null)}
+                    onClick={closeProductOptions}
                     style={{
                         position: 'fixed', inset: 0, zIndex: 9999,
                         backgroundColor: 'rgba(15, 23, 42, 0.55)',
@@ -1315,7 +1384,8 @@ const POS = () => {
                     <div
                         onClick={(event) => event.stopPropagation()}
                         style={{
-                            width: 'min(420px, 100%)', maxHeight: '85dvh', overflowY: 'auto',
+                            width: 'min(460px, 100%)', maxHeight: '88dvh', display: 'flex',
+                            flexDirection: 'column', overflow: 'hidden',
                             backgroundColor: 'white', borderRadius: '1.25rem', padding: '1.25rem',
                             boxShadow: '0 25px 60px rgba(0,0,0,0.2)'
                         }}
@@ -1323,15 +1393,22 @@ const POS = () => {
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', marginBottom: '1rem' }}>
                             <div>
                                 <h3 style={{ margin: 0, color: '#0f172a', fontSize: '1.1rem', fontWeight: 800 }}>
-                                    Elige una opción
+                                    Selecciona las opciones
                                 </h3>
                                 <p style={{ margin: '0.3rem 0 0', color: '#64748b', fontSize: '0.85rem' }}>
                                     {productForOptions.nombre}
                                 </p>
+                                {!productForOptions.sin_control_stock && (
+                                    <p style={{ margin: '0.3rem 0 0', color: '#64748b', fontSize: '0.75rem' }}>
+                                        Disponible: {Math.max(0, Number(productForOptions.stock_actual || 0) - cart
+                                            .filter((item) => Number(item.id) === Number(productForOptions.id))
+                                            .reduce((total, item) => total + item.quantity, 0))}
+                                    </p>
+                                )}
                             </div>
                             <button
                                 type="button"
-                                onClick={() => setProductForOptions(null)}
+                                onClick={closeProductOptions}
                                 aria-label="Cerrar opciones"
                                 style={{
                                     width: '32px', height: '32px', border: 'none', borderRadius: '50%',
@@ -1342,43 +1419,108 @@ const POS = () => {
                                 <X size={17} />
                             </button>
                         </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                        <div className="light-scroll" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', overflowY: 'auto', padding: '0.15rem 0.15rem 0.75rem' }}>
                             {productForOptions.opciones.map((option) => (
-                                <button
+                                <div
                                     key={option.nombre}
-                                    type="button"
-                                    onClick={() => {
-                                        addToCart(productForOptions, option);
-                                        setProductForOptions(null);
-                                    }}
                                     style={{
                                         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                                        gap: '1rem', padding: '0.9rem 1rem', border: '1px solid #e2e8f0',
-                                        borderRadius: '0.85rem', backgroundColor: 'white', cursor: 'pointer',
-                                        textAlign: 'left', transition: 'border-color 0.15s, background-color 0.15s'
-                                    }}
-                                    onMouseEnter={(event) => {
-                                        event.currentTarget.style.borderColor = '#2563eb';
-                                        event.currentTarget.style.backgroundColor = '#eff6ff';
-                                    }}
-                                    onMouseLeave={(event) => {
-                                        event.currentTarget.style.borderColor = '#e2e8f0';
-                                        event.currentTarget.style.backgroundColor = 'white';
+                                        gap: '0.75rem', padding: '0.65rem 0.75rem',
+                                        border: `1px solid ${optionQuantities[option.nombre] ? '#93c5fd' : '#e2e8f0'}`,
+                                        borderRadius: '0.85rem',
+                                        backgroundColor: optionQuantities[option.nombre] ? '#eff6ff' : 'white',
+                                        transition: 'border-color 0.15s, background-color 0.15s'
                                     }}
                                 >
-                                    <span style={{ color: '#1e293b', fontWeight: 700 }}>{option.nombre}</span>
-                                    <span style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                                        <strong style={{ display: 'block', color: '#2563eb' }}>
-                                            ${(Number(option.precio_venta_usd_centavos) / 100).toFixed(2)}
-                                        </strong>
-                                        {tasaBcv > 0 && (
-                                            <small style={{ color: '#16a34a', fontWeight: 600 }}>
-                                                Bs. {formatBs((Number(option.precio_venta_usd_centavos) / 100) * tasaBcv)}
-                                            </small>
-                                        )}
-                                    </span>
-                                </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => changeOptionQuantity(option, 1)}
+                                        style={{
+                                            display: 'flex', flex: 1, justifyContent: 'space-between',
+                                            alignItems: 'center', gap: '0.5rem', padding: 0,
+                                            border: 'none', background: 'transparent', cursor: 'pointer',
+                                            textAlign: 'left', minWidth: 0
+                                        }}
+                                    >
+                                        <span style={{ color: '#1e293b', fontWeight: 700 }}>{option.nombre}</span>
+                                        <span style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                                            <strong style={{ display: 'block', color: '#2563eb' }}>
+                                                ${(Number(option.precio_venta_usd_centavos) / 100).toFixed(2)}
+                                            </strong>
+                                            {tasaBcv > 0 && (
+                                                <small style={{ color: '#16a34a', fontWeight: 600 }}>
+                                                    Bs. {formatBs((Number(option.precio_venta_usd_centavos) / 100) * tasaBcv)}
+                                                </small>
+                                            )}
+                                        </span>
+                                    </button>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
+                                        <button
+                                            type="button"
+                                            onClick={() => changeOptionQuantity(option, -1)}
+                                            disabled={!optionQuantities[option.nombre]}
+                                            aria-label={`Quitar una opción ${option.nombre}`}
+                                            style={{
+                                                width: '30px', height: '30px', border: '1px solid #e2e8f0',
+                                                borderRadius: '0.55rem', backgroundColor: 'white',
+                                                color: optionQuantities[option.nombre] ? '#334155' : '#cbd5e1',
+                                                cursor: optionQuantities[option.nombre] ? 'pointer' : 'not-allowed',
+                                                display: 'flex', alignItems: 'center', justifyContent: 'center'
+                                            }}
+                                        >
+                                            <Minus size={14} />
+                                        </button>
+                                        <span aria-live="polite" style={{
+                                            minWidth: '20px', textAlign: 'center',
+                                            fontSize: '0.9rem', fontWeight: 800, color: '#0f172a'
+                                        }}>
+                                            {optionQuantities[option.nombre] || 0}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => changeOptionQuantity(option, 1)}
+                                            aria-label={`Agregar una opción ${option.nombre}`}
+                                            style={{
+                                                width: '30px', height: '30px', border: 'none',
+                                                borderRadius: '0.55rem', backgroundColor: '#2563eb',
+                                                color: 'white', cursor: 'pointer',
+                                                display: 'flex', alignItems: 'center', justifyContent: 'center'
+                                            }}
+                                        >
+                                            <Plus size={14} />
+                                        </button>
+                                    </div>
+                                </div>
                             ))}
+                        </div>
+                        <div style={{
+                            borderTop: '1px solid #f1f5f9', paddingTop: '0.85rem', marginTop: '0.25rem',
+                            display: 'flex', flexDirection: 'column', gap: '0.75rem', flexShrink: 0
+                        }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+                                <span style={{ color: '#64748b', fontSize: '0.85rem', fontWeight: 600 }}>
+                                    {Object.values(optionQuantities).reduce((total, quantity) => total + Number(quantity || 0), 0)} seleccionadas
+                                </span>
+                                <strong style={{ color: '#1e293b', fontSize: '0.95rem' }}>
+                                    ${productForOptions.opciones.reduce((total, option) =>
+                                        total + (Number(option.precio_venta_usd_centavos || 0) / 100) *
+                                        Number(optionQuantities[option.nombre] || 0), 0).toFixed(2)}
+                                </strong>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={confirmProductOptions}
+                                disabled={!Object.values(optionQuantities).some((quantity) => Number(quantity) > 0)}
+                                style={{
+                                    width: '100%', padding: '0.85rem 1rem',
+                                    backgroundColor: Object.values(optionQuantities).some((quantity) => Number(quantity) > 0) ? '#2563eb' : '#e2e8f0',
+                                    color: Object.values(optionQuantities).some((quantity) => Number(quantity) > 0) ? 'white' : '#94a3b8',
+                                    border: 'none', borderRadius: '0.8rem', fontSize: '0.9rem',
+                                    fontWeight: 800, cursor: Object.values(optionQuantities).some((quantity) => Number(quantity) > 0) ? 'pointer' : 'not-allowed'
+                                }}
+                            >
+                                Listo
+                            </button>
                         </div>
                     </div>
                 </div>
