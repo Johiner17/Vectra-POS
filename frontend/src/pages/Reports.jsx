@@ -255,7 +255,27 @@ const Reports = () => {
                 <StatCard
                     title="Ventas en Bolívares"
                     value={data ? `Bs. ${data.total_bs.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'Bs. 0,00'}
-                    subtitle={data ? `Tasa oficial: Bs. ${data.rate.toFixed(2)}` : ''}
+                    subtitle={data
+                        ? data.rate > 0
+                            ? (
+                                <>
+                                    <span style={{ display: 'block', fontSize: '0.75rem', color: 'rgba(255,255,255,0.8)' }}>
+                                        Equivalente referencial {data.rate_is_current
+                                            ? 'en USD hoy'
+                                            : data.rate_date
+                                                ? `en USD (tasa del ${String(data.rate_date).split('-').reverse().join('/')})`
+                                                : 'en USD a la última tasa disponible'}
+                                    </span>
+                                    <strong style={{ display: 'block', marginTop: '0.15rem', fontSize: '1.2rem', color: 'white' }}>
+                                        ${(data.total_bs / data.rate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                    </strong>
+                                    <span style={{ display: 'block', marginTop: '0.15rem', fontSize: '0.68rem', color: 'rgba(255,255,255,0.72)' }}>
+                                        Tasa BCV: Bs. {data.rate.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                    </span>
+                                </>
+                            )
+                            : 'Equivalente referencial no disponible'
+                        : ''}
                     icon={TrendingUp}
                     color="#7c3aed"
                     loading={loading}

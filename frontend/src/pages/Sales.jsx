@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Search, Eye, X, ChevronLeft, ChevronRight, ShoppingBag, RotateCcw } from 'lucide-react';
+import { Search, Eye, X, ChevronLeft, ChevronRight, ShoppingBag, RotateCcw, DollarSign, TrendingUp } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { saleRepository } from '../services/saleRepository';
+import currencyRepository from '../services/currencyRepository';
 import { formatBs, formatPaymentLabel } from '../utils/formatters';
 import { useIsMobile } from '../hooks/useIsMobile';
 import StatCard from '../components/StatCard';
@@ -120,6 +121,7 @@ const PAGE_SIZE = 20;
 const Sales = () => {
     const isMobile = useIsMobile(768);
     const [sales, setSales] = useState([]);
+    const [currentRate, setCurrentRate] = useState(null);
     const [loading, setLoading] = useState(true);
     const [selectedSale, setSelectedSale] = useState(null);
     const [detailLoading, setDetailLoading] = useState(false);
@@ -147,6 +149,15 @@ const Sales = () => {
     }, [filters.fechaInicio, filters.fechaFin]);
 
     useEffect(() => { fetchSales(); }, [fetchSales]);
+
+    useEffect(() => {
+        currencyRepository.ensureUpToDateRate()
+            .then(setCurrentRate)
+            .catch(error => {
+                console.error('Error consultando la tasa vigente:', error);
+                setCurrentRate(null);
+            });
+    }, []);
 
     useEffect(() => {
         setCurrentPage(1);
@@ -181,6 +192,15 @@ const Sales = () => {
     const startIndex = (safePage - 1) * PAGE_SIZE;
     const paginatedSales = filteredSales.slice(startIndex, startIndex + PAGE_SIZE);
     const hasActiveFilters = Boolean(filters.fechaInicio || filters.fechaFin || filters.search);
+    const totalUsdPayments = filteredSales.reduce(
+        (total, sale) => total + Number(sale.usd_payment_total_centavos || 0),
+        0
+    ) / 100;
+    const totalBs = filteredSales.reduce((total, sale) => total + Number(sale.total_bs_centavos || 0), 0) / 100;
+    const referenceUsd = currentRate?.tasa > 0 ? totalBs / currentRate.tasa : null;
+    const referenceTitle = currentRate?.tasa > 0
+        ? currentRate.isFromToday ? 'Equiv. USD hoy' : 'Equiv. USD ref.'
+        : 'Tasa referencial no disponible';
 
     const getSaleMethodDisplay = (sale) => {
         const methods = sale.payment_methods || [];
@@ -203,14 +223,61 @@ const Sales = () => {
                 </p>
             </div>
 
-            {/* KPI único: Ventas Registradas */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 340px)', gap: '1rem' }}>
+            {/* Resumen de ventas registradas */}
+            <div style={{
+                display: 'grid',
+                gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'repeat(auto-fit, minmax(240px, 1fr))',
+                gap: '1rem',
+                alignItems: 'start'
+            }}>
                 <StatCard
                     title="Ventas Registradas"
                     value={filteredSales.length}
                     subtitle={hasActiveFilters ? 'Coinciden con el filtro actual' : 'Facturas en el historial'}
                     icon={ShoppingBag}
                     color="#16a34a"
+                    loading={loading && sales.length === 0}
+                />
+                <StatCard
+                    title="Pagos en USD"
+                    value={`$${totalUsdPayments.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                    subtitle="Efectivo USD + Binance USDT"
+                    icon={DollarSign}
+                    color="#2563eb"
+                    loading={loading && sales.length === 0}
+                />
+                <StatCard
+                    title="Total en bolívares"
+                    value={(
+                        <span style={{
+                            display: 'block',
+                            fontSize: 'clamp(1.2rem, 2vw, 1.65rem)',
+                            overflowWrap: 'anywhere',
+                        }}>
+                            Bs. {formatBs(totalBs)}
+                        </span>
+                    )}
+                    subtitle={(
+                        <>
+                            <span style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'baseline',
+                                gap: '0.5rem',
+                            }}>
+                                <span style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.84)' }}>
+                                    {referenceTitle}
+                                </span>
+                                <strong style={{ color: 'white', fontSize: '1rem', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                                    {referenceUsd === null
+                                        ? '—'
+                                        : `$${referenceUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                                </strong>
+                            </span>
+                        </>
+                    )}
+                    icon={TrendingUp}
+                    color="#7c3aed"
                     loading={loading && sales.length === 0}
                 />
             </div>

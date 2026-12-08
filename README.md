@@ -468,7 +468,6 @@ Ajustar inventario si es necesario.
 ## 📞 Soporte
 
 Para soporte técnico o consultas:
-- Email: soporte@vectrapos.com (ejemplo)
 - Documentación: Ver carpeta `docs/`
 
 ## 📄 Licencia

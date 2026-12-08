@@ -388,6 +388,7 @@ export const saleRepository = {
         ]);
 
         const itemsCountBySale = new Map();
+        const usdPaymentsBySale = new Map();
         for (const item of allItems) {
             const key = Number(item.venta_id);
             itemsCountBySale.set(key, (itemsCountBySale.get(key) || 0) + Number(item.cantidad || 0));
@@ -399,6 +400,16 @@ export const saleRepository = {
             const list = paymentsBySale.get(key) || [];
             list.push(pay.tipo_pago);
             paymentsBySale.set(key, list);
+
+            if (
+                pay.moneda === 'USD' &&
+                (pay.tipo_pago === 'efectivo_usd' || pay.tipo_pago === 'transferencia_usd')
+            ) {
+                usdPaymentsBySale.set(
+                    key,
+                    (usdPaymentsBySale.get(key) || 0) + Number(pay.monto_centavos || 0)
+                );
+            }
         }
 
         const q = String(search || '').trim().toLowerCase();
@@ -420,6 +431,10 @@ export const saleRepository = {
                 ...sale,
                 items_count: itemsCountBySale.get(Number(sale.id)) || 0,
                 payment_methods: paymentsBySale.get(Number(sale.id)) || [],
+                usd_payment_total_centavos: Math.min(
+                    usdPaymentsBySale.get(Number(sale.id)) || 0,
+                    Number(sale.total_usd_centavos || 0)
+                ),
             }));
     },
 
@@ -605,7 +620,7 @@ export const saleRepository = {
             db.payments.toArray(),
             db.products.toArray(),
             db.cashMovements.toArray(),
-            currencyRepository.getLatestRate(),
+            currencyRepository.ensureUpToDateRate(),
         ]);
 
         const periodSales = allSales.filter((s) => {
@@ -774,6 +789,8 @@ export const saleRepository = {
                         : 0,
             },
             rate: Number(latestRate?.tasa || 0),
+            rate_date: latestRate?.fecha || null,
+            rate_is_current: Boolean(latestRate?.isFromToday),
             payments: paymentsFormatted,
             top_products: topProducts,
             low_products: lowProducts,
