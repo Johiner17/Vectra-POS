@@ -1,0 +1,173 @@
+.pwa-install-banner {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    width: 100%;
+    min-width: 0;
+    padding: 0.75rem 1rem;
+    border: 1px solid #bfdbfe;
+    border-radius: 1.25rem;
+    background: linear-gradient(105deg, #ffffff 0%, #eff6ff 100%);
+    box-shadow: 0 8px 22px rgba(37, 99, 235, 0.08);
+}
+
+.pwa-install-banner__icon {
+    position: relative;
+    flex: 0 0 3.25rem;
+    width: 3.25rem;
+    height: 3.25rem;
+}
+
+.pwa-install-banner__icon img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 0.9rem;
+    object-fit: cover;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.15);
+}
+
+.pwa-install-banner__icon span {
+    position: absolute;
+    right: -0.3rem;
+    bottom: -0.3rem;
+    display: grid;
+    width: 1.5rem;
+    height: 1.5rem;
+    place-items: center;
+    border: 2px solid white;
+    border-radius: 50%;
+    background: #2563eb;
+    color: white;
+}
+
+.pwa-install-banner__copy {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+}
+
+.pwa-install-banner__copy strong {
+    overflow: hidden;
+    color: #0f172a;
+    font-size: 0.95rem;
+    font-weight: 750;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pwa-install-banner__copy > span {
+    overflow: hidden;
+    color: #64748b;
+    font-size: 0.8rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pwa-install-banner__action {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    padding: 0.65rem 1rem;
+    border: 0;
+    border-radius: 999px;
+    background: #2563eb;
+    color: white;
+    box-shadow: 0 3px 8px rgba(37, 99, 235, 0.24);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.pwa-install-banner__action:disabled {
+    opacity: 0.7;
+    cursor: wait;
+}
+
+.pwa-install-banner__dismiss {
+    display: grid;
+    flex: 0 0 2.25rem;
+    width: 2.25rem;
+    height: 2.75rem;
+    place-items: center;
+    border: 0;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: #94a3b8;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.pwa-install-banner__action:focus-visible,
+.pwa-install-banner__dismiss:focus-visible {
+    outline: 2px solid #1d4ed8;
+    outline-offset: 3px;
+}
+
+@media (max-width: 500px) {
+    .pwa-install-banner {
+        gap: 0.65rem;
+        padding: 0.7rem 0.65rem;
+    }
+
+    .pwa-install-banner__icon {
+        flex-basis: 2.9rem;
+        width: 2.9rem;
+        height: 2.9rem;
+    }
+
+    .pwa-install-banner__copy strong {
+        font-size: 0.82rem;
+    }
+
+    .pwa-install-banner__copy > span {
+        font-size: 0.7rem;
+    }
+
+    .pwa-install-banner__action {
+        gap: 0.3rem;
+        min-height: 2.6rem;
+        padding: 0.55rem 0.75rem;
+        font-size: 0.8rem;
+    }
+
+    .pwa-install-banner__dismiss {
+        flex-basis: 1.75rem;
+        width: 1.75rem;
+    }
+}
+
+@media (max-width: 360px) {
+    .pwa-install-banner {
+        gap: 0.45rem;
+        padding-right: 0.45rem;
+        padding-left: 0.55rem;
+    }
+
+    .pwa-install-banner__icon {
+        flex-basis: 2.55rem;
+        width: 2.55rem;
+        height: 2.55rem;
+    }
+
+    .pwa-install-banner__copy strong {
+        font-size: 0.76rem;
+    }
+
+    .pwa-install-banner__copy > span {
+        font-size: 0.65rem;
+    }
+
+    .pwa-install-banner__action {
+        padding: 0.5rem 0.6rem;
+        font-size: 0.75rem;
+    }
+}

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
+import { isPwaInstalled } from '../contexts/PwaInstallContext';
 import './LaunchSplash.css';
 
 const LOGO_SRC = '/icons/icon-512.png';
@@ -7,12 +8,6 @@ const DRAW_DURATION = 2650;
 const FADE_START = 5000;
 const CYCLE_DURATION = 5600;
 const REDUCED_MOTION_DURATION = 900;
-
-function isInstalledApp() {
-    if (typeof window === 'undefined') return false;
-    const standaloneDisplay = window.matchMedia?.('(display-mode: standalone)').matches;
-    return standaloneDisplay || window.navigator.standalone === true;
-}
 
 function prefersReducedMotion() {
     return typeof window !== 'undefined' &&
@@ -25,7 +20,7 @@ function ease(value) {
 }
 
 export default function LaunchSplash() {
-    const [installed] = useState(isInstalledApp);
+    const [installed] = useState(isPwaInstalled);
     const initialReducedMotion = prefersReducedMotion();
     const [reducedMotion, setReducedMotion] = useState(initialReducedMotion);
     const [active, setActive] = useState(installed);

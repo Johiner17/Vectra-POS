@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Search, Plus, Minus, Trash2, ShoppingCart, X, Package, Tag, Coffee, Box, Star, AlertTriangle, Clock, ChevronRight, ChevronLeft, GripVertical, Sparkles, ArrowUpToLine, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 import CheckoutModal from '../components/CheckoutModal';
+import PwaInstallBanner from '../components/PwaInstallBanner';
 import { productRepository } from '../services/productRepository';
 import { currencyRepository } from '../services/currencyRepository';
 import { settingsRepository } from '../services/settingsRepository';
@@ -951,6 +952,8 @@ const POS = () => {
                         )}
                     </div>
                 </form>
+
+                <PwaInstallBanner />
 
                 {/* Encabezado de catálogo */}
                 {isReorderMode ? (
