@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import PwaUpdateBanner from './components/PwaUpdateBanner';
+import LaunchSplash from './components/LaunchSplash';
 import LicenseGate from './components/LicenseGate';
 import SafeModeRoute from './components/SafeModeRoute';
 import Dashboard from './pages/Dashboard';
@@ -20,6 +21,7 @@ function App() {
         <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
             <Toaster position="top-right" />
             <PwaUpdateBanner />
+            <LaunchSplash />
             <LicenseGate>
                 <Routes>
                     <Route path="/login" element={<Navigate to="/pos" replace />} />
