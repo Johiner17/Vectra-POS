@@ -1,13 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pause, Play, RotateCcw } from 'lucide-react';
 import { isPwaInstalled } from '../contexts/PwaInstallContext';
 import './LaunchSplash.css';
 
 const LOGO_SRC = '/icons/icon-512.png';
-const DRAW_DURATION = 2650;
-const FADE_START = 5000;
-const CYCLE_DURATION = 5600;
-const REDUCED_MOTION_DURATION = 900;
+const DRAW_DURATION = 1325;
+const FADE_START = 2500;
+const CYCLE_DURATION = 2800;
+const REDUCED_MOTION_DURATION = 450;
 
 function prefersReducedMotion() {
     return typeof window !== 'undefined' &&
@@ -24,7 +23,6 @@ export default function LaunchSplash() {
     const initialReducedMotion = prefersReducedMotion();
     const [reducedMotion, setReducedMotion] = useState(initialReducedMotion);
     const [active, setActive] = useState(installed);
-    const [paused, setPaused] = useState(false);
     const [imageState, setImageState] = useState('loading');
     const [elapsed, setElapsed] = useState(initialReducedMotion ? FADE_START : 0);
     const [pageVisible, setPageVisible] = useState(
@@ -118,7 +116,7 @@ export default function LaunchSplash() {
     }, [installed]);
 
     useEffect(() => {
-        if (!active || imageState === 'loading' || paused || !pageVisible || !inViewport) {
+        if (!active || imageState === 'loading' || !pageVisible || !inViewport) {
             return undefined;
         }
 
@@ -146,7 +144,7 @@ export default function LaunchSplash() {
         return () => {
             window.cancelAnimationFrame(frameId);
         };
-    }, [active, imageState, inViewport, pageVisible, paused, reducedMotion]);
+    }, [active, imageState, inViewport, pageVisible, reducedMotion]);
 
     if (!active || !installed) return null;
 
@@ -156,13 +154,6 @@ export default function LaunchSplash() {
         : elapsed <= FADE_START
             ? 1
             : 1 - ease((elapsed - FADE_START) / (CYCLE_DURATION - FADE_START));
-
-    const replay = () => {
-        elapsedRef.current = 0;
-        setElapsed(0);
-        setPaused(false);
-        setActive(true);
-    };
 
     return (
         <section
@@ -190,27 +181,6 @@ export default function LaunchSplash() {
                         }}
                     />
                 )}
-            </div>
-
-            <div className="launch-splash__controls" aria-label="Controles de animación">
-                <button
-                    type="button"
-                    onClick={() => setPaused((wasPaused) => !wasPaused)}
-                    disabled={reducedMotion}
-                    aria-label={paused ? 'Reproducir animación' : 'Pausar animación'}
-                >
-                    {paused ? <Play size={17} aria-hidden="true" /> : <Pause size={17} aria-hidden="true" />}
-                    <span>{paused ? 'Reproducir' : 'Pausa'}</span>
-                </button>
-                <button
-                    type="button"
-                    onClick={replay}
-                    disabled={reducedMotion}
-                    aria-label="Repetir animación"
-                >
-                    <RotateCcw size={17} aria-hidden="true" />
-                    <span>Repetir</span>
-                </button>
             </div>
         </section>
     );

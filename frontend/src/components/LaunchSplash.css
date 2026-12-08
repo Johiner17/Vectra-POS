@@ -46,47 +46,15 @@
     letter-spacing: 0.35em;
 }
 
-.launch-splash__controls {
-    position: absolute;
-    right: max(1rem, env(safe-area-inset-right, 0px));
-    bottom: max(1rem, env(safe-area-inset-bottom, 0px));
-    display: flex;
-    gap: 0.5rem;
-}
-
-.launch-splash__controls button {
-    min-height: 2.75rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.4rem;
-    padding: 0.55rem 0.75rem;
-    border: 1px solid rgba(250, 246, 249, 0.2);
-    border-radius: 0.6rem;
-    background: rgba(15, 23, 42, 0.72);
-    color: #faf6f9;
-    font: inherit;
-    font-size: 0.8rem;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-}
-
-.launch-splash__controls button:focus-visible {
-    outline: 2px solid #faf6f9;
-    outline-offset: 3px;
-}
-
-.launch-splash__controls button:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-}
-
 @media (max-width: 500px) {
     .launch-splash__mark {
         width: min(84vw, 58vh, 360px);
     }
+}
 
-    .launch-splash__controls button span {
-        display: none;
+@media (max-height: 360px) {
+    .launch-splash__mark {
+        width: min(84vw, 42vh, 360px);
+        max-height: 42vh;
     }
 }
