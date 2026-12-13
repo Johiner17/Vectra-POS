@@ -15,11 +15,13 @@ export default function PwaUpdateBanner() {
         onRegisteredSW(_swUrl, registration) {
             if (!registration) return;
             if (updateCheckTimer.current) clearInterval(updateCheckTimer.current);
-            updateCheckTimer.current = setInterval(() => {
+            const checkForUpdate = () => {
                 registration.update().catch(error => {
                     console.error('[PWA] No se pudo comprobar si hay una actualización:', error);
                 });
-            }, 60 * 60 * 1000);
+            };
+            checkForUpdate();
+            updateCheckTimer.current = setInterval(checkForUpdate, 60 * 60 * 1000);
         },
         onRegisterError(error) {
             console.error('[PWA] Error al registrar Service Worker:', error);
