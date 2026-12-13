@@ -43,11 +43,7 @@ export default defineConfig({
                 runtimeCaching: [
                     {
                         urlPattern: /^https:\/\/ve\.dolarapi\.com\/.*/i,
-                        handler: 'NetworkFirst',
-                        options: {
-                            cacheName: 'bcv-api',
-                            networkTimeoutSeconds: 10
-                        }
+                        handler: 'NetworkOnly'
                     },
                     {
                         urlPattern: /^https:\/\/open\.er-api\.com\/.*/i,

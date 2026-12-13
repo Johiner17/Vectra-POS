@@ -96,6 +96,8 @@ GET https://ve.dolarapi.com/v1/dolares/oficial/ultimo
 
 // Se guarda "promedio" con la fecha de vigencia de "fechaActualizacion".
 // La vigencia puede ser un día hábil futuro.
+// El frontend consulta este endpoint sin caché HTTP ni fallback de Service Worker;
+// si no hay conexión, conserva la última tasa guardada en IndexedDB.
 
 // Registro manual disponible como ajuste explícito
 POST /api/currency/rate

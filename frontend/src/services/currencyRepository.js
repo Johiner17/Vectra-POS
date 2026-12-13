@@ -16,7 +16,7 @@ async function fetchWithTimeout(url, timeoutMs = 8000) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-        return await fetch(url, { signal: controller.signal });
+        return await fetch(url, { signal: controller.signal, cache: 'no-store' });
     } finally {
         clearTimeout(timer);
     }
