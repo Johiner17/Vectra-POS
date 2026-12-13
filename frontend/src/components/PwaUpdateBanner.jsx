@@ -1,75 +1,170 @@
-import { useRegisterSW } from 'virtual:pwa-register/react'
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRegisterSW } from 'virtual:pwa-register/react';
+import { ArrowRight, RefreshCw, ShieldCheck, Sparkles, X } from 'lucide-react';
+import './PwaUpdateBanner.css';
 
-/**
- * Banner que aparece en la parte inferior cuando hay una actualización disponible del Service Worker.
- * El usuario puede actualizar con un clic o cerrar el banner.
- */
 export default function PwaUpdateBanner() {
+    const [updating, setUpdating] = useState(false);
+    const [updateError, setUpdateError] = useState('');
+    const updateCheckTimer = useRef(null);
     const {
         needRefresh: [needRefresh, setNeedRefresh],
         updateServiceWorker,
     } = useRegisterSW({
-        onRegistered(r) {
-            console.log('[PWA] Service Worker registrado:', r)
+        immediate: true,
+        onRegisteredSW(_swUrl, registration) {
+            if (!registration) return;
+            if (updateCheckTimer.current) clearInterval(updateCheckTimer.current);
+            updateCheckTimer.current = setInterval(() => {
+                registration.update().catch(error => {
+                    console.error('[PWA] No se pudo comprobar si hay una actualización:', error);
+                });
+            }, 60 * 60 * 1000);
         },
         onRegisterError(error) {
-            console.error('[PWA] Error al registrar Service Worker:', error)
+            console.error('[PWA] Error al registrar Service Worker:', error);
         },
-    })
+    });
 
-    if (!needRefresh) return null
+    useEffect(() => () => {
+        if (updateCheckTimer.current) clearInterval(updateCheckTimer.current);
+    }, []);
+
+    const dismissUpdate = useCallback(() => {
+        if (updating) return;
+        setUpdateError('');
+        setNeedRefresh(false);
+    }, [updating, setNeedRefresh]);
+
+    useEffect(() => {
+        if (!needRefresh) return undefined;
+        const handleKeyDown = event => {
+            if (event.key === 'Escape') dismissUpdate();
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [needRefresh, dismissUpdate]);
+
+    if (!needRefresh) return null;
+
+    const acceptUpdate = async () => {
+        setUpdating(true);
+        setUpdateError('');
+        try {
+            await updateServiceWorker(true);
+        } catch (error) {
+            console.error('[PWA] No se pudo activar la actualización:', error);
+            setUpdateError('No se pudo completar la actualización. Inténtalo de nuevo.');
+            setUpdating(false);
+        }
+    };
 
     return (
-        <div style={{
-            position: 'fixed',
-            bottom: 'calc(env(safe-area-inset-bottom, 0px) + 1rem)',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            zIndex: 9999,
-            background: '#1e293b',
-            color: '#f8fafc',
-            borderRadius: '12px',
-            padding: '0.75rem 1.25rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '1rem',
-            boxShadow: '0 4px 24px rgba(0,0,0,0.3)',
-            fontSize: '0.875rem',
-            maxWidth: 'calc(100vw - 2rem)',
-            whiteSpace: 'nowrap',
-        }}>
-            <span>🔄 Nueva versión disponible</span>
-            <button
-                onClick={() => updateServiceWorker(true)}
-                style={{
-                    background: '#3b82f6',
-                    color: '#fff',
-                    border: 'none',
-                    borderRadius: '6px',
-                    padding: '0.375rem 0.75rem',
-                    cursor: 'pointer',
-                    fontWeight: 600,
-                    fontSize: '0.8rem',
-                }}
+        <div
+            className="pwa-update-overlay"
+            onMouseDown={event => {
+                if (event.target === event.currentTarget) dismissUpdate();
+            }}
+        >
+            <section
+                className="pwa-update-dialog"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="pwa-update-title"
+                aria-describedby="pwa-update-description"
             >
-                Actualizar
-            </button>
-            <button
-                onClick={() => setNeedRefresh(false)}
-                style={{
-                    background: 'transparent',
-                    color: '#94a3b8',
-                    border: 'none',
-                    cursor: 'pointer',
-                    fontSize: '1rem',
-                    lineHeight: 1,
-                    padding: '0 0.25rem',
-                }}
-                aria-label="Cerrar"
-            >
-                ✕
-            </button>
+                <div className="pwa-update-dialog__top">
+                    <div className="pwa-update-dialog__brand" aria-hidden="true">
+                        <Sparkles size={20} />
+                    </div>
+                    <span className="pwa-update-dialog__badge">
+                        <span className="pwa-update-dialog__badge-dot" />
+                        Actualización disponible
+                    </span>
+                    <button
+                        type="button"
+                        className="pwa-update-dialog__close"
+                        onClick={dismissUpdate}
+                        disabled={updating}
+                        aria-label="Ahora no"
+                    >
+                        <X size={19} />
+                    </button>
+                </div>
+
+                <h2 id="pwa-update-title">Hay una actualización para Vectra POS</h2>
+                <p id="pwa-update-description" className="pwa-update-dialog__description">
+                    Tenemos mejoras y correcciones listas para ti. Puedes aplicarlas ahora sin instalar nada.
+                </p>
+
+                <div className="pwa-update-notes">
+                    <p className="pwa-update-notes__heading">Qué hay de nuevo</p>
+                    <div className="pwa-update-note">
+                        <span className="pwa-update-note__icon pwa-update-note__icon--blue">
+                            <Sparkles size={17} />
+                        </span>
+                        <div>
+                            <strong>Historial de ventas más completo</strong>
+                            <p>Consulta totales filtrados y pagos recibidos en dólares.</p>
+                        </div>
+                    </div>
+                    <div className="pwa-update-note">
+                        <span className="pwa-update-note__icon pwa-update-note__icon--violet">
+                            <RefreshCw size={17} />
+                        </span>
+                        <div>
+                            <strong>Tasa BCV de última publicación</strong>
+                            <p>Se considera la fecha de vigencia publicada, incluso si es futura.</p>
+                        </div>
+                    </div>
+                    <div className="pwa-update-note">
+                        <span className="pwa-update-note__icon pwa-update-note__icon--amber">
+                            <ShieldCheck size={17} />
+                        </span>
+                        <div>
+                            <strong>Actualización bajo tu control</strong>
+                            <p>Tú decides cuándo aplicar y recargar la aplicación.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <p className="pwa-update-dialog__notice">
+                    Tus ventas y configuración local se conservan; no necesitas reinstalar. Al continuar, la app se recargará. Finaliza cualquier operación en curso antes de actualizar.
+                </p>
+
+                {updateError && (
+                    <p className="pwa-update-dialog__error" role="alert">{updateError}</p>
+                )}
+
+                <button
+                    type="button"
+                    className="pwa-update-dialog__accept"
+                    onClick={acceptUpdate}
+                    disabled={updating}
+                    autoFocus
+                >
+                    {updating ? (
+                        <>
+                            <span className="pwa-update-spinner" aria-hidden="true" />
+                            Actualizando...
+                        </>
+                    ) : (
+                        <>
+                            Actualizar ahora
+                            <ArrowRight size={18} />
+                        </>
+                    )}
+                </button>
+                <button
+                    type="button"
+                    className="pwa-update-dialog__later"
+                    onClick={dismissUpdate}
+                    disabled={updating}
+                >
+                    Ahora no
+                </button>
+            </section>
         </div>
-    )
+    );
 }
 
