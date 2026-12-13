@@ -74,7 +74,9 @@ const CurrencyPage = () => {
             const result = await currencyRepository.syncFromOnline();
             await fetchRateData();
             if (result.synced) {
-                toast.success(`Tasa BCV actualizada: Bs. ${result.rate.tasa.toFixed(2)}`);
+                toast.success(
+                    `Tasa publicada para ${new Date(`${result.rate.fecha}T12:00:00`).toLocaleDateString('es-VE')}: Bs. ${result.rate.tasa.toFixed(2)}`
+                );
             } else if (result.offline) {
                 toast.error('Sin conexión a Internet. Se mantiene la última tasa guardada.');
             } else {
@@ -223,7 +225,7 @@ const CurrencyPage = () => {
                             }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: '#475569' }}>
                                     <Calendar size={14} color="#64748b" style={{ flexShrink: 0 }} />
-                                    <span>Fecha: <strong style={{ color: '#0f172a' }}>{rateData.fecha ? new Date(rateData.fecha + 'T12:00:00').toLocaleDateString('es-VE', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) : 'Sin fecha'}</strong></span>
+                                    <span>Fecha de vigencia: <strong style={{ color: '#0f172a' }}>{rateData.fecha ? new Date(rateData.fecha + 'T12:00:00').toLocaleDateString('es-VE', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) : 'Sin fecha'}</strong></span>
                                 </div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.78rem', color: '#64748b', flexWrap: 'wrap' }}>
                                     <Link2 size={14} color="#64748b" style={{ flexShrink: 0 }} />
@@ -443,7 +445,7 @@ const CurrencyPage = () => {
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead style={{ backgroundColor: '#f8fafc' }}>
                         <tr>
-                            {['Fecha', 'Tasa (Bs/USD)', 'Fuente'].map(h => (
+                            {['Vigencia', 'Tasa (Bs/USD)', 'Fuente'].map(h => (
                                 <th key={h} style={{ textAlign: 'left', padding: '0.75rem 1.125rem', fontSize: '0.72rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                                     {h}
                                 </th>

@@ -124,7 +124,9 @@ const Dashboard = () => {
                 <StatCard
                     title="Tasa BCV"
                     value={stats ? `Bs. ${formatBs(stats.rate)}` : 'Bs. 0,00'}
-                    subtitle="Tasa actual"
+                    subtitle={stats?.rate_date
+                        ? `Última publicada · Vigencia ${new Date(`${stats.rate_date}T12:00:00`).toLocaleDateString('es-VE')}`
+                        : 'Última tasa publicada'}
                     icon={TrendingUp}
                     color="#16a34a"
                     loading={loading}

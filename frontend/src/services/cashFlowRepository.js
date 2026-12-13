@@ -157,7 +157,7 @@ export const cashFlowRepository = {
 
         let rate = Number(tasa_bcv_usada || 0);
         if (rate <= 0) {
-            const latest = await currencyRepository.getLatestRate();
+            const latest = await currencyRepository.ensureUpToDateRate();
             rate = Number(latest?.tasa || 0);
         }
 
@@ -199,7 +199,7 @@ export const cashFlowRepository = {
 
         let rate = Number(data.tasa_bcv_usada ?? existing.tasa_bcv_usada ?? 0);
         if (rate <= 0) {
-            const latest = await currencyRepository.getLatestRate();
+            const latest = await currencyRepository.ensureUpToDateRate();
             rate = Number(latest?.tasa || 0);
         }
 
@@ -237,7 +237,7 @@ export const cashFlowRepository = {
             db.sales.toArray(),
             db.payments.toArray(),
             db.cashMovements.toArray(),
-            currencyRepository.getLatestRate(),
+            currencyRepository.ensureUpToDateRate(),
         ]);
 
         const currentRate = Number(latestRate?.tasa || 0);
@@ -408,6 +408,7 @@ export const cashFlowRepository = {
         return {
             period,
             rate: currentRate,
+            rate_date: latestRate?.fecha || null,
             summary: {
                 ventas_count: periodSales.length,
                 ventas_usd: parseFloat((ventasUsdCentavos / 100).toFixed(2)),

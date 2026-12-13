@@ -44,7 +44,7 @@ const Inventory = () => {
 
     const fetchTasa = async () => {
         try {
-            const latest = await currencyRepository.getLatestRate();
+            const latest = await currencyRepository.ensureUpToDateRate();
             setTasaBcv(latest?.tasa || 0);
         } catch {
             console.error('No se pudo obtener la tasa BCV local');

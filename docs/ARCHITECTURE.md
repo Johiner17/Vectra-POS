@@ -84,13 +84,20 @@ Vectra POS es un sistema punto de venta offline diseñado específicamente para 
 
 - **Base de datos local**: SQLite embebida, no requiere servidor
 - **Sin dependencias externas**: Todo funciona sin internet
-- **Tasa BCV manual**: Se registra manualmente cada día
+- **Tasa BCV sincronizada**: Se consulta la última tasa oficial publicada por DolarApi, incluida la próxima fecha hábil si ya fue publicada
+- **Modo offline**: Sin conexión se conserva la última tasa oficial guardada
 - **Sincronización opcional**: Backups manuales a USB/red
 
 ### Gestión de Tasas BCV
 
 ```javascript
-// Registro manual diario
+// Sincronización de la última tasa oficial publicada
+GET https://ve.dolarapi.com/v1/dolares/oficial/ultimo
+
+// Se guarda "promedio" con la fecha de vigencia de "fechaActualizacion".
+// La vigencia puede ser un día hábil futuro.
+
+// Registro manual disponible como ajuste explícito
 POST /api/currency/rate
 {
   "fecha": "2026-02-12",
@@ -98,7 +105,7 @@ POST /api/currency/rate
   "fuente": "manual"
 }
 
-// El sistema usa la tasa más reciente para todas las conversiones
+// El sistema usa la última fecha de vigencia publicada para las conversiones
 // Las ventas guardan la tasa usada para auditoría
 ```
 

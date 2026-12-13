@@ -114,7 +114,7 @@ const CashMovementModal = ({ isOpen, onClose, initialType = 'egreso', movement =
             let resolvedRate = Number(currentRate || 0);
             if (resolvedRate <= 0) {
                 try {
-                    const latest = await currencyRepository.getLatestRate();
+                    const latest = await currencyRepository.ensureUpToDateRate();
                     resolvedRate = Number(latest?.tasa || 0);
                 } catch {
                     resolvedRate = 0;

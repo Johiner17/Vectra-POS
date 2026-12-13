@@ -216,7 +216,7 @@ const CashFlow = () => {
 
                 {overview?.rate > 0 && (
                     <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#64748b', backgroundColor: 'white', padding: '0.4rem 0.75rem', borderRadius: '0.55rem', border: '1px solid #e2e8f0' }}>
-                        Tasa BCV actual: <strong style={{ color: '#0f172a' }}>Bs. {formatBs(overview.rate)}</strong>
+                        Tasa BCV publicada{overview.rate_date ? ` · vigencia ${new Date(`${overview.rate_date}T12:00:00`).toLocaleDateString('es-VE')}` : ''}: <strong style={{ color: '#0f172a' }}>Bs. {formatBs(overview.rate)}</strong>
                     </span>
                 )}
             </div>

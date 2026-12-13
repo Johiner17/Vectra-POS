@@ -886,7 +886,7 @@ const POS = () => {
                 </div>
 
                 {/* Alerta de tasa BCV desactualizada o sin conexión */}
-                {rateInfo && (rateInfo.tasa <= 0 || !rateInfo.isFromToday || rateInfo.syncFailed) && (
+                {rateInfo && (rateInfo.tasa <= 0 || !rateInfo.isUsableForToday || rateInfo.syncFailed) && (
                     <Link
                         to="/currency"
                         style={{
@@ -908,7 +908,7 @@ const POS = () => {
                         <span>
                             {rateInfo.tasa <= 0
                                 ? 'No hay tasa BCV guardada. Toca aquí para ingresarla manualmente.'
-                                : !rateInfo.isFromToday
+                                : !rateInfo.isUsableForToday
                                     ? `Tasa BCV desactualizada (usando Bs. ${formatBs(rateInfo.tasa)} del ${rateInfo.fecha ? new Date(rateInfo.fecha + 'T12:00:00').toLocaleDateString('es-VE') : 'fecha anterior'}). Toca aquí para actualizarla manualmente.`
                                     : `No se pudo verificar la tasa BCV online (usando Bs. ${formatBs(rateInfo.tasa)}). Toca aquí si deseas ajustarla manualmente.`
                             }

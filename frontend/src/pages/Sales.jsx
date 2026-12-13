@@ -199,7 +199,7 @@ const Sales = () => {
     const totalBs = filteredSales.reduce((total, sale) => total + Number(sale.total_bs_centavos || 0), 0) / 100;
     const referenceUsd = currentRate?.tasa > 0 ? totalBs / currentRate.tasa : null;
     const referenceTitle = currentRate?.tasa > 0
-        ? currentRate.isFromToday ? 'Equiv. USD hoy' : 'Equiv. USD ref.'
+        ? currentRate.isUsableForToday ? 'Equiv. USD hoy' : 'Equiv. USD ref.'
         : 'Tasa referencial no disponible';
 
     const getSaleMethodDisplay = (sale) => {

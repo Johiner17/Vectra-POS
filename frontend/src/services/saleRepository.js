@@ -167,7 +167,7 @@ export const saleRepository = {
 
         let tasaBcv = Number(tasa_bcv_usada || 0);
         if (!tasaBcv || tasaBcv <= 0) {
-            const latestRate = await currencyRepository.getLatestRate();
+            const latestRate = await currencyRepository.ensureUpToDateRate();
             tasaBcv = Number(latestRate?.tasa || 0);
         }
 
@@ -475,7 +475,7 @@ export const saleRepository = {
             db.saleItems.toArray(),
             db.products.toArray(),
             db.cashMovements.toArray(),
-            currencyRepository.getLatestRate(),
+            currencyRepository.ensureUpToDateRate(),
         ]);
 
         const completedSales = allSales.filter((s) => s.estado === 'completada');
@@ -589,6 +589,7 @@ export const saleRepository = {
                 low_stock: lowStockCount,
             },
             rate: Number(latestRate?.tasa || 0),
+            rate_date: latestRate?.fecha || null,
             top_products: topProducts,
             recent_sales: recentSales,
         };
@@ -790,7 +791,7 @@ export const saleRepository = {
             },
             rate: Number(latestRate?.tasa || 0),
             rate_date: latestRate?.fecha || null,
-            rate_is_current: Boolean(latestRate?.isFromToday),
+            rate_is_current: Boolean(latestRate?.isUsableForToday),
             payments: paymentsFormatted,
             top_products: topProducts,
             low_products: lowProducts,

@@ -2,6 +2,7 @@ import { db } from './db.js';
 
 const CURRENCY_MIGRATION_KEY = 'currency_migrated_v1';
 const SYNC_STATUS_KEY = 'bcv_sync_status';
+const LATEST_RATE_SOURCE = 'DolarApi.com (BCV - última publicada)';
 
 function getTodayDateString() {
     const now = new Date();
@@ -21,26 +22,24 @@ async function fetchWithTimeout(url, timeoutMs = 8000) {
     }
 }
 
-async function fetchDolarApi() {
-    const res = await fetchWithTimeout('https://ve.dolarapi.com/v1/dolares/oficial', 8000);
+async function fetchLatestPublishedDolarApiRate() {
+    const res = await fetchWithTimeout('https://ve.dolarapi.com/v1/dolares/oficial/ultimo', 8000);
     if (!res.ok) throw new Error(`DolarApi HTTP ${res.status}`);
     const data = await res.json();
     const tasa = parseFloat(data?.promedio);
-    if (!tasa || isNaN(tasa) || tasa <= 0) {
+    const fecha = typeof data?.fechaActualizacion === 'string'
+        ? data.fechaActualizacion.slice(0, 10)
+        : '';
+    if (
+        !tasa ||
+        isNaN(tasa) ||
+        tasa <= 0 ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(fecha) ||
+        !Number.isFinite(Date.parse(data?.fechaActualizacion))
+    ) {
         throw new Error('Respuesta inválida de DolarApi');
     }
-    return { tasa, fuente: 'DolarApi.com (BCV Oficial)' };
-}
-
-async function fetchExchangeRateApi() {
-    const res = await fetchWithTimeout('https://open.er-api.com/v6/latest/USD', 8000);
-    if (!res.ok) throw new Error(`ExchangeRate-API HTTP ${res.status}`);
-    const data = await res.json();
-    const tasa = parseFloat(data?.rates?.VES);
-    if (!tasa || isNaN(tasa) || tasa <= 0) {
-        throw new Error('Respuesta inválida de ExchangeRate-API');
-    }
-    return { tasa, fuente: 'ExchangeRate-API (VES)' };
+    return { tasa, fecha, fuente: LATEST_RATE_SOURCE };
 }
 
 let seedPromise = null;
@@ -198,8 +197,8 @@ export const currencyRepository = {
     },
 
     /**
-     * Consulta fuentes BCV públicas directamente desde el navegador y guarda en IndexedDB.
-     * Si no hay conexión o fallan las fuentes, conserva la última tasa guardada.
+     * Consulta la última tasa oficial publicada por DolarApi y la guarda en IndexedDB.
+     * Si no hay conexión, conserva la última tasa oficial guardada.
      */
     async syncFromOnline() {
         const now = new Date().toISOString();
@@ -215,25 +214,22 @@ export const currencyRepository = {
             return { synced: false, offline: true, status };
         }
 
-        const sources = [fetchDolarApi, fetchExchangeRateApi];
-        for (const fetchSource of sources) {
-            try {
-                const { tasa, fuente } = await fetchSource();
-                const saved = await this.saveRate({ tasa, fuente, fecha: getTodayDateString() });
-                const status = {
-                    lastStatus: 'success',
-                    lastAttempt: now,
-                    lastSuccess: now,
-                    fuente,
-                };
-                await db.settings.put({ clave: SYNC_STATUS_KEY, valor: status, updated_at: now });
-                if (typeof window !== 'undefined') {
-                    window.dispatchEvent(new CustomEvent('vectra:rate-updated', { detail: saved }));
-                }
-                return { synced: true, rate: saved, status };
-            } catch {
-                // Intentar siguiente fuente
+        try {
+            const { tasa, fecha, fuente } = await fetchLatestPublishedDolarApiRate();
+            const saved = await this.saveRate({ tasa, fuente, fecha });
+            const status = {
+                lastStatus: 'success',
+                lastAttempt: now,
+                lastSuccess: now,
+                fuente,
+            };
+            await db.settings.put({ clave: SYNC_STATUS_KEY, valor: status, updated_at: now });
+            if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('vectra:rate-updated', { detail: saved }));
             }
+            return { synced: true, rate: saved, status };
+        } catch (error) {
+            console.warn('No se pudo sincronizar la última tasa oficial publicada:', error);
         }
 
         const status = {
@@ -246,7 +242,7 @@ export const currencyRepository = {
     },
 
     /**
-     * Garantiza que la tasa esté actualizada al día de hoy (o cada 4h si es automática).
+     * Garantiza tener la última tasa publicada, incluso cuando su fecha de vigencia es futura.
      * Respeta tasas ingresadas manualmente hoy para no sobreescribirlas.
      * Devuelve el estado actual junto con `isFromToday` y `syncFailed`.
      */
@@ -257,13 +253,17 @@ export const currencyRepository = {
 
         const hasRate = latest?.tasa > 0;
         const isManualToday = latest?.fecha === today && latest?.fuente === 'Manual';
+        const coversToday = Boolean(latest?.fecha && latest.fecha >= today);
+        const usesLatestPublishedEndpoint = latest?.fuente === LATEST_RATE_SOURCE;
         const lastSuccessMs = latest?.sync?.lastSuccess
             ? new Date(latest.sync.lastSuccess).getTime()
             : 0;
         const isStale = !lastSuccessMs || (Date.now() - lastSuccessMs) > FOUR_HOURS_MS;
         const hadPendingFailure = latest?.sync?.lastStatus === 'offline' || latest?.sync?.lastStatus === 'error';
 
-        const needsSync = !hasRate || latest?.fecha !== today || (!isManualToday && (isStale || hadPendingFailure));
+        const needsSync = !hasRate ||
+            !coversToday ||
+            (!isManualToday && (!usesLatestPublishedEndpoint || isStale || hadPendingFailure));
 
         let syncFailed = false;
         if (needsSync) {
@@ -275,6 +275,7 @@ export const currencyRepository = {
         return {
             ...latest,
             isFromToday: latest?.fecha === today,
+            isUsableForToday: Boolean(latest?.fecha && latest.fecha >= today),
             syncFailed,
         };
     },
