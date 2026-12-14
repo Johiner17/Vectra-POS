@@ -7,8 +7,9 @@
     justify-content: center;
     overflow-y: auto;
     padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
-    background: rgba(15, 23, 42, 0.62);
+    background: rgba(15, 23, 42, 0.72);
     backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
 }
 
 .sale-edit-dialog {
@@ -313,7 +314,7 @@
     .sale-edit-overlay {
         align-items: flex-end;
         padding: 0;
-        background: rgba(15, 23, 42, 0.68);
+        background: rgba(15, 23, 42, 0.76);
     }
 
     .sale-edit-dialog {

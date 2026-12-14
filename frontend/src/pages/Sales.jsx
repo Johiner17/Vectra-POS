@@ -423,7 +423,7 @@ const Sales = () => {
                                 { label: 'Total USD', hideMobile: false },
                                 { label: 'Total Bs.', hideMobile: true },
                                 { label: 'Método', hideMobile: true },
-                                { label: '', hideMobile: true },
+                                { label: '', hideMobile: false },
                             ].map((h, idx) => (
                                 <th key={idx} className={h.hideMobile ? 'hide-mobile' : ''} style={{
                                     textAlign: isMobile && h.label === 'Total USD' ? 'right' : 'left',
@@ -459,9 +459,18 @@ const Sales = () => {
                             <tr
                                 key={sale.id}
                                 onClick={() => !detailLoading && openDetail(sale.id)}
-                                style={{ borderBottom: '1px solid #f8fafc', cursor: 'pointer', transition: 'background 0.1s' }}
-                                onMouseEnter={e => e.currentTarget.style.backgroundColor = '#fafbfc'}
-                                onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
+                                style={{
+                                    borderBottom: '1px solid #f8fafc',
+                                    cursor: 'pointer',
+                                    transition: 'background 0.1s',
+                                    WebkitTapHighlightColor: 'transparent',
+                                }}
+                                onMouseEnter={e => {
+                                    if (!isMobile) e.currentTarget.style.backgroundColor = '#fafbfc';
+                                }}
+                                onMouseLeave={e => {
+                                    if (!isMobile) e.currentTarget.style.backgroundColor = 'transparent';
+                                }}
                             >
                                 <td style={{ padding: isMobile ? '0.8rem 0.65rem' : '0.875rem 1rem', whiteSpace: 'nowrap' }}>
                                     <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem' }}>
