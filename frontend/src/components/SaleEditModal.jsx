@@ -1,17 +1,10 @@
 import { useEffect, useState } from 'react';
-import { LockKeyhole, X } from 'lucide-react';
-import { formatBs, formatPaymentLabel } from '../utils/formatters';
+import { LockKeyhole, Package, Shuffle, X } from 'lucide-react';
+import { formatBs } from '../utils/formatters';
+import { PAYMENT_METHODS } from '../utils/paymentMethods';
 import './SaleEditModal.css';
 
 const MIXED_METHOD = 'pago_mixto';
-
-const PAYMENT_METHODS = [
-    { id: 'punto_venta', label: 'Punto de Venta', moneda: 'BS' },
-    { id: 'transferencia_bs', label: 'Pago Móvil', moneda: 'BS' },
-    { id: 'efectivo_bs', label: 'Efectivo Bs.', moneda: 'BS' },
-    { id: 'efectivo_usd', label: 'Efectivo USD', moneda: 'USD' },
-    { id: 'transferencia_usd', label: 'Binance USDT', moneda: 'USD' },
-];
 
 export default function SaleEditModal({ sale, onClose, onSave }) {
     const hasMixedPayment = sale.payments.length > 1;
@@ -38,11 +31,6 @@ export default function SaleEditModal({ sale, onClose, onSave }) {
             setSaving(false);
         }
     };
-
-    const methodOptions = PAYMENT_METHODS.map(method => ({
-        ...method,
-        label: formatPaymentLabel(method.id),
-    }));
 
     return (
         <div
@@ -90,30 +78,70 @@ export default function SaleEditModal({ sale, onClose, onSave }) {
                         </p>
                     </div>
 
+                    <section className="sale-edit-products" aria-labelledby="sale-edit-products-title">
+                        <div className="sale-edit-products__heading">
+                            <Package size={17} />
+                            <h3 id="sale-edit-products-title">Productos vendidos</h3>
+                            <span>{sale.items?.length || 0}</span>
+                        </div>
+                        {sale.items?.length > 0 ? (
+                            <div className="sale-edit-products__list">
+                                {sale.items.map((item, index) => (
+                                    <div className="sale-edit-product" key={item.id || `${item.producto_id}-${index}`}>
+                                        <div className="sale-edit-product__info">
+                                            <strong>{item.nombre_producto || 'Producto'}</strong>
+                                            <span>Cantidad: {item.cantidad}</span>
+                                        </div>
+                                        <strong className="sale-edit-product__total">
+                                            ${(Number(item.total_usd_centavos || 0) / 100).toFixed(2)}
+                                        </strong>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <p className="sale-edit-products__empty">No hay productos registrados en esta venta.</p>
+                        )}
+                    </section>
+
                     <div className="sale-edit-method-section">
                         <h3>Método de Pago</h3>
                         <div className="sale-edit-methods">
-                            {methodOptions.map(method => (
+                            {PAYMENT_METHODS.map(method => {
+                                const MethodIcon = method.icon;
+                                const isSelected = selectedMethod === method.id;
+                                return (
                                 <button
                                     key={method.id}
                                     type="button"
-                                    className={`sale-edit-method${selectedMethod === method.id ? ' is-selected' : ''}`}
+                                    className={`sale-edit-method${isSelected ? ' is-selected' : ''}`}
                                     onClick={() => setSelectedMethod(method.id)}
                                     disabled={saving}
-                                    aria-pressed={selectedMethod === method.id}
+                                    aria-pressed={isSelected}
+                                    style={{
+                                        borderColor: isSelected ? method.color : '#e2e8f0',
+                                        backgroundColor: isSelected ? `${method.color}15` : 'white',
+                                        color: isSelected ? method.color : '#374151',
+                                    }}
                                 >
-                                    {method.label}
+                                    <MethodIcon size={16} color={method.color} />
+                                    <span>{method.label}</span>
                                 </button>
-                            ))}
+                                );
+                            })}
                             <button
                                 type="button"
                                 className={`sale-edit-method${selectedMethod === MIXED_METHOD ? ' is-selected' : ''}`}
                                 onClick={() => hasMixedPayment && setSelectedMethod(MIXED_METHOD)}
                                 disabled={saving || !hasMixedPayment}
                                 aria-pressed={selectedMethod === MIXED_METHOD}
-                                title={!hasMixedPayment ? 'Para crear un pago mixto se debe especificar el monto de cada método.' : undefined}
+                                style={{
+                                    borderColor: selectedMethod === MIXED_METHOD ? '#f59e0b' : '#e2e8f0',
+                                    backgroundColor: selectedMethod === MIXED_METHOD ? '#fffbeb' : 'white',
+                                    color: selectedMethod === MIXED_METHOD ? '#f59e0b' : '#374151',
+                                }}
                             >
-                                Pago Mixto
+                                <Shuffle size={16} color="#f59e0b" />
+                                <span>Pago Mixto</span>
                             </button>
                         </div>
                         <p className="sale-edit-hint">

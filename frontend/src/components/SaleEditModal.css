@@ -13,8 +13,10 @@
 
 .sale-edit-dialog {
     width: min(100%, 30rem);
-    max-height: 100%;
-    overflow: auto;
+    max-height: min(calc(100dvh - 2rem), 52rem);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     border: 1px solid #e8edf5;
     border-radius: 1.25rem;
     background: #fff;
@@ -28,6 +30,7 @@
     align-items: center;
     gap: 0.75rem;
     min-height: 4.25rem;
+    flex: 0 0 auto;
     padding: 1rem 1.25rem;
     border-bottom: 1px solid #f1f5f9;
 }
@@ -56,7 +59,30 @@
     display: flex;
     flex-direction: column;
     gap: 1.4rem;
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 1.25rem;
+    scrollbar-color: #cbd5e1 transparent;
+    scrollbar-width: thin;
+}
+
+.sale-edit-content::-webkit-scrollbar {
+    width: 6px;
+}
+
+.sale-edit-content::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.sale-edit-content::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: #cbd5e1;
+}
+
+.sale-edit-content::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
 }
 
 .sale-edit-summary {
@@ -99,6 +125,98 @@
     text-align: right;
 }
 
+.sale-edit-products {
+    min-width: 0;
+}
+
+.sale-edit-products__heading {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+    color: #475569;
+}
+
+.sale-edit-products__heading h3 {
+    flex: 1;
+    margin: 0;
+    color: #263248;
+    font-size: 0.9rem;
+    font-weight: 750;
+}
+
+.sale-edit-products__heading > svg {
+    color: #2563eb;
+}
+
+.sale-edit-products__heading > span {
+    display: grid;
+    min-width: 1.5rem;
+    height: 1.5rem;
+    place-items: center;
+    padding: 0 0.35rem;
+    border-radius: 999px;
+    background: #eff6ff;
+    color: #2563eb;
+    font-size: 0.72rem;
+    font-weight: 750;
+}
+
+.sale-edit-products__list {
+    overflow: hidden;
+    border: 1px solid #e8edf5;
+    border-radius: 0.85rem;
+}
+
+.sale-edit-product {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.7rem 0.8rem;
+    background: #fff;
+}
+
+.sale-edit-product + .sale-edit-product {
+    border-top: 1px solid #f1f5f9;
+}
+
+.sale-edit-product__info {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.sale-edit-product__info strong {
+    overflow-wrap: anywhere;
+    color: #334155;
+    font-size: 0.82rem;
+    font-weight: 650;
+}
+
+.sale-edit-product__info span {
+    color: #94a3b8;
+    font-size: 0.73rem;
+}
+
+.sale-edit-product__total {
+    flex: 0 0 auto;
+    color: #1e293b;
+    font-size: 0.82rem;
+    font-weight: 750;
+    white-space: nowrap;
+}
+
+.sale-edit-products__empty {
+    margin: 0;
+    padding: 0.85rem;
+    border: 1px solid #e8edf5;
+    border-radius: 0.85rem;
+    color: #94a3b8;
+    font-size: 0.8rem;
+}
+
 .sale-edit-method-section h3 {
     margin: 0 0 0.75rem;
     color: #263248;
@@ -113,28 +231,29 @@
 }
 
 .sale-edit-method {
-    min-height: 3.15rem;
-    padding: 0.65rem 0.5rem;
-    border: 1px solid #e2e8f0;
-    border-radius: 0.8rem;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.5rem;
+    min-height: 3rem;
+    padding: 0.7rem 0.75rem;
+    border: 2px solid #e2e8f0;
+    border-radius: 0.5rem;
     background: white;
-    color: #475569;
     font-size: 0.83rem;
-    font-weight: 650;
+    font-weight: 500;
     line-height: 1.25;
     transition: border-color 140ms ease, background 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.sale-edit-method span {
+    min-width: 0;
+    text-align: left;
 }
 
 .sale-edit-method:hover:not(:disabled) {
     border-color: #93b4ff;
     background: #f8faff;
-}
-
-.sale-edit-method.is-selected {
-    border-color: #2563eb;
-    background: #2f66ed;
-    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.18);
-    color: #fff;
 }
 
 .sale-edit-method:disabled:not(.is-selected) {
@@ -156,6 +275,7 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.65rem;
+    flex: 0 0 auto;
     padding: 0.9rem 1.25rem 1rem;
     border-top: 1px solid #f1f5f9;
     background: #fbfcfe;
@@ -201,7 +321,6 @@
         max-height: min(92dvh, 52rem);
         border: 0;
         border-radius: 1.25rem 1.25rem 0 0;
-        padding-bottom: env(safe-area-inset-bottom);
         animation: sale-edit-slide-up 180ms ease-out;
     }
 
