@@ -110,13 +110,14 @@ async function writeToMonthlySubfolder(handle, fileName, content) {
 }
 
 async function buildBackupPayload() {
-    const [products, exchangeRates, sales, saleItems, payments, inventoryMovements, cashMovements, settings] =
+    const [products, exchangeRates, sales, saleItems, payments, saleEdits, inventoryMovements, cashMovements, settings] =
         await Promise.all([
             db.products.toArray(),
             db.exchangeRates.toArray(),
             db.sales.toArray(),
             db.saleItems.toArray(),
             db.payments.toArray(),
+            db.saleEdits.toArray(),
             db.inventoryMovements.toArray(),
             db.cashMovements.toArray(),
             db.settings.toArray(),
@@ -139,6 +140,7 @@ async function buildBackupPayload() {
             sales,
             saleItems,
             payments,
+            saleEdits,
             inventoryMovements,
             cashMovements,
             settings,
@@ -576,6 +578,7 @@ export const backupService = {
             sales = [],
             saleItems = [],
             payments = [],
+            saleEdits = [],
             inventoryMovements = [],
             cashMovements = [],
             settings = [],
@@ -588,6 +591,7 @@ export const backupService = {
             db.sales,
             db.saleItems,
             db.payments,
+            db.saleEdits,
             db.inventoryMovements,
             db.cashMovements,
             db.settings,
@@ -598,6 +602,7 @@ export const backupService = {
                     db.sales.clear(),
                     db.saleItems.clear(),
                     db.payments.clear(),
+                    db.saleEdits.clear(),
                     db.inventoryMovements.clear(),
                     db.cashMovements.clear(),
                     db.settings.clear(),
@@ -608,6 +613,7 @@ export const backupService = {
                 if (sales.length) await db.sales.bulkPut(sales);
                 if (saleItems.length) await db.saleItems.bulkPut(saleItems);
                 if (payments.length) await db.payments.bulkPut(payments);
+                if (saleEdits.length) await db.saleEdits.bulkPut(saleEdits);
                 if (inventoryMovements.length) await db.inventoryMovements.bulkPut(inventoryMovements);
                 if (cashMovements.length) await db.cashMovements.bulkPut(cashMovements);
                 if (settings.length) await db.settings.bulkPut(settings);

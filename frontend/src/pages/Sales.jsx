@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Search, Eye, X, ChevronLeft, ChevronRight, ShoppingBag, RotateCcw, DollarSign, TrendingUp } from 'lucide-react';
+import { Search, Eye, Pencil, X, ChevronLeft, ChevronRight, ShoppingBag, RotateCcw, DollarSign, TrendingUp } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { saleRepository } from '../services/saleRepository';
 import currencyRepository from '../services/currencyRepository';
 import { formatBs, formatPaymentLabel } from '../utils/formatters';
 import { useIsMobile } from '../hooks/useIsMobile';
 import StatCard from '../components/StatCard';
+import SaleEditModal from '../components/SaleEditModal';
 
 // ─── Modal de detalle de venta ───────────────────────────────────────────────
 const SaleDetailModal = ({ sale, onClose }) => {
@@ -124,6 +125,7 @@ const Sales = () => {
     const [currentRate, setCurrentRate] = useState(null);
     const [loading, setLoading] = useState(true);
     const [selectedSale, setSelectedSale] = useState(null);
+    const [editingSale, setEditingSale] = useState(null);
     const [detailLoading, setDetailLoading] = useState(false);
     const [currentPage, setCurrentPage] = useState(1);
     const [filters, setFilters] = useState({
@@ -179,6 +181,39 @@ const Sales = () => {
         }
     };
 
+    const openEdit = async (saleId) => {
+        setDetailLoading(true);
+        try {
+            const detail = await saleRepository.getSaleById(saleId);
+            if (!detail) {
+                toast.error('Venta no encontrada');
+                return;
+            }
+            if (!detail.payments?.length) {
+                toast.error('Esta venta no tiene pagos registrados para editar.');
+                return;
+            }
+            setEditingSale(detail);
+        } catch {
+            toast.error('Error cargando la venta para editar');
+        } finally {
+            setDetailLoading(false);
+        }
+    };
+
+    const saveSaleEdit = async (saleId, changes) => {
+        try {
+            await saleRepository.editSale(saleId, changes);
+            setEditingSale(null);
+            await fetchSales();
+            toast.success('Método de pago actualizado');
+        } catch (error) {
+            console.error('Error editando venta:', error);
+            toast.error(error.message || 'No se pudo actualizar la venta');
+            throw error;
+        }
+    };
+
     // Filtro por búsqueda local (número de factura o cajero)
     const filteredSales = filters.search
         ? sales.filter(s =>
@@ -203,7 +238,7 @@ const Sales = () => {
         : 'Tasa referencial no disponible';
 
     const getSaleMethodDisplay = (sale) => {
-        const methods = sale.payment_methods || [];
+        const methods = [...new Set(sale.payment_methods || [])];
         if (methods.length > 1) {
             return { label: 'Pago Mixto', bg: '#fffbeb', color: '#d97706' };
         }
@@ -383,7 +418,7 @@ const Sales = () => {
                         <tr>
                             {[
                                 { label: '# Factura', hideMobile: false },
-                                { label: 'Fecha', hideMobile: false },
+                                { label: 'Fecha', hideMobile: true },
                                 { label: 'Items', hideMobile: true },
                                 { label: 'Total USD', hideMobile: false },
                                 { label: 'Total Bs.', hideMobile: true },
@@ -405,7 +440,7 @@ const Sales = () => {
                         {loading ? (
                             Array.from({ length: 6 }).map((_, i) => (
                                 <tr key={i}>
-                                    {[false, false, true, false, true, true, true].map((hideMob, j) => (
+                                    {[false, true, true, false, true, true, false].map((hideMob, j) => (
                                         <td key={j} className={hideMob ? 'hide-mobile' : ''} style={{ padding: isMobile ? '0.75rem 0.65rem' : '0.875rem 1rem' }}>
                                             <div style={{ height: '14px', backgroundColor: '#f1f5f9', borderRadius: '0.25rem' }} />
                                         </td>
@@ -429,13 +464,32 @@ const Sales = () => {
                                 onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
                             >
                                 <td style={{ padding: isMobile ? '0.8rem 0.65rem' : '0.875rem 1rem', whiteSpace: 'nowrap' }}>
-                                    <span style={{ fontWeight: 600, color: '#2563eb', fontSize: '0.85rem' }}>
-                                        #{sale.numero_factura}
-                                    </span>
+                                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem' }}>
+                                        <span style={{ fontWeight: 600, color: '#2563eb', fontSize: '0.85rem' }}>
+                                            #{sale.numero_factura}
+                                        </span>
+                                        {isMobile && (
+                                            <span style={{
+                                                fontSize: '0.68rem', padding: '0.16rem 0.45rem',
+                                                borderRadius: '999px', fontWeight: 600,
+                                                backgroundColor: methodInfo.bg, color: methodInfo.color,
+                                            }}>
+                                                {methodInfo.label}
+                                            </span>
+                                        )}
+                                    </div>
+                                    {isMobile && (
+                                        <span style={{ display: 'block', marginTop: '0.2rem', color: '#94a3b8', fontSize: '0.7rem' }}>
+                                            {new Date(sale.fecha_venta).toLocaleString('es-VE', {
+                                                day: '2-digit', month: '2-digit', year: '2-digit',
+                                                hour: '2-digit', minute: '2-digit'
+                                            })}
+                                        </span>
+                                    )}
                                 </td>
-                                <td style={{ padding: isMobile ? '0.8rem 0.5rem' : '0.875rem 1rem', fontSize: isMobile ? '0.76rem' : '0.8rem', color: '#374151', whiteSpace: 'nowrap' }}>
+                                <td className="hide-mobile" style={{ padding: '0.875rem 1rem', fontSize: '0.8rem', color: '#374151', whiteSpace: 'nowrap' }}>
                                     {new Date(sale.fecha_venta).toLocaleString('es-VE', {
-                                        day: '2-digit', month: '2-digit', year: isMobile ? '2-digit' : 'numeric',
+                                        day: '2-digit', month: '2-digit', year: 'numeric',
                                         hour: '2-digit', minute: '2-digit'
                                     })}
                                 </td>
@@ -462,20 +516,41 @@ const Sales = () => {
                                         {methodInfo.label}
                                     </span>
                                 </td>
-                                <td className="hide-mobile" style={{ padding: '0.875rem 1rem' }}>
-                                    <button
-                                        onClick={e => { e.stopPropagation(); openDetail(sale.id); }}
-                                        disabled={detailLoading}
-                                        style={{
-                                            display: 'flex', alignItems: 'center', gap: '0.375rem',
-                                            padding: '0.375rem 0.75rem', borderRadius: '0.375rem',
-                                            border: '1px solid #e2e8f0', backgroundColor: 'white',
-                                            cursor: 'pointer', fontSize: '0.75rem', color: '#374151', fontWeight: 500
-                                        }}
-                                    >
-                                        <Eye size={14} />
-                                        Ver
-                                    </button>
+                                <td style={{ padding: isMobile ? '0.5rem' : '0.875rem 1rem', whiteSpace: 'nowrap' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.4rem' }}>
+                                        <button
+                                            className="hide-mobile"
+                                            onClick={e => { e.stopPropagation(); openDetail(sale.id); }}
+                                            disabled={detailLoading}
+                                            aria-label={`Ver venta ${sale.numero_factura}`}
+                                            style={{
+                                                display: 'flex', alignItems: 'center', gap: '0.375rem',
+                                                padding: '0.375rem 0.75rem', borderRadius: '0.375rem',
+                                                border: '1px solid #e2e8f0', backgroundColor: 'white',
+                                                cursor: 'pointer', fontSize: '0.75rem', color: '#374151', fontWeight: 500
+                                            }}
+                                        >
+                                            <Eye size={14} />
+                                            Ver
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={e => { e.stopPropagation(); openEdit(sale.id); }}
+                                            disabled={detailLoading || sale.estado !== 'completada'}
+                                            aria-label={`Editar método de pago de la venta ${sale.numero_factura}`}
+                                            title="Editar método de pago"
+                                            style={{
+                                                display: 'grid', placeItems: 'center',
+                                                width: '2.25rem', height: '2.25rem',
+                                                border: '1px solid #dbeafe', borderRadius: '0.65rem',
+                                                backgroundColor: '#eff6ff', color: '#2563eb',
+                                                cursor: detailLoading || sale.estado !== 'completada' ? 'not-allowed' : 'pointer',
+                                                opacity: sale.estado === 'completada' ? 1 : 0.45,
+                                            }}
+                                        >
+                                            <Pencil size={15} />
+                                        </button>
+                                    </div>
                                 </td>
                             </tr>
                             );
@@ -546,6 +621,13 @@ const Sales = () => {
                 <SaleDetailModal
                     sale={selectedSale}
                     onClose={() => setSelectedSale(null)}
+                />
+            )}
+            {editingSale && (
+                <SaleEditModal
+                    sale={editingSale}
+                    onClose={() => setEditingSale(null)}
+                    onSave={saveSaleEdit}
                 />
             )}
         </div>

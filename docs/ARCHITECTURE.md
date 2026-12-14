@@ -78,6 +78,10 @@ Vectra POS es un sistema punto de venta offline diseñado específicamente para 
 8. Retorna venta completada al frontend
 ```
 
+### Edición controlada de ventas
+
+Desde el historial, las ventas completadas permiten corregir el método de pago. La edición se guarda en IndexedDB junto con un registro auditable de los valores anteriores y nuevos; cambiar entre bolívares y dólares conserva el equivalente usando la tasa guardada en la venta. El historial de ediciones se incluye en las copias de seguridad. Como los datos son locales por dispositivo, el cambio no se sincroniza automáticamente con otros dispositivos.
+
 ## Funcionamiento Offline
 
 ### Características Offline

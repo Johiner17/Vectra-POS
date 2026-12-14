@@ -35,6 +35,25 @@ function convertUsdCentavosToBsCentavos(usdCentavos, tasaBcv) {
     return Math.round(Number(usdCentavos || 0) * Number(tasaBcv || 0));
 }
 
+const PAYMENT_METHOD_CURRENCIES = {
+    punto_venta: 'BS',
+    transferencia_bs: 'BS',
+    efectivo_bs: 'BS',
+    efectivo_usd: 'USD',
+    transferencia_usd: 'USD',
+};
+
+function getPaymentMethodSnapshot(payments) {
+    return payments.map(({ id, tipo_pago, moneda, monto_centavos, tasa_cambio, referencia }) => ({
+        id,
+        tipo_pago,
+        moneda,
+        monto_centavos: Number(monto_centavos || 0),
+        tasa_cambio: Number(tasa_cambio || 0),
+        referencia: referencia || null,
+    }));
+}
+
 let seedSalesPromise = null;
 
 async function ensureSeededFromBackend() {
@@ -456,6 +475,124 @@ export const saleRepository = {
             items,
             payments,
         };
+    },
+
+    /**
+     * Aplica cambios permitidos a una venta y conserva un historial auditable.
+     * Los campos editables se registran en SALE_EDIT_HANDLERS para extender el flujo
+     * de forma explícita sin permitir modificaciones arbitrarias.
+     */
+    async editSale(id, changes) {
+        const numericId = Number(id);
+        if (!numericId || !changes || typeof changes !== 'object' || Array.isArray(changes)) {
+            throw new Error('Solicitud de edición de venta inválida.');
+        }
+
+        const entries = Object.entries(changes);
+        if (entries.length === 0) throw new Error('No hay cambios para guardar.');
+
+        const saleEditHandlers = {
+            payment_method: async ({ sale, payments, value, now }) => {
+                if (!PAYMENT_METHOD_CURRENCIES[value]) {
+                    throw new Error('Selecciona un método de pago válido.');
+                }
+                if (payments.length === 0) {
+                    throw new Error('La venta no tiene pagos registrados para editar.');
+                }
+
+                const distinctMethods = new Set(payments.map(payment => payment.tipo_pago));
+                if (distinctMethods.size === 1 && distinctMethods.has(value) && payments.length === 1) {
+                    return null;
+                }
+
+                const rate = Number(sale.tasa_bcv_usada || 0);
+                let usdAmountCentavos = 0;
+                for (const payment of payments) {
+                    const amount = Number(payment.monto_centavos || 0);
+                    if (!Number.isFinite(amount) || amount < 0) {
+                        throw new Error('No se puede editar: la venta tiene un monto de pago inválido.');
+                    }
+                    if (payment.moneda === 'BS') {
+                        const paymentRate = Number(payment.tasa_cambio || rate);
+                        if (paymentRate <= 0) {
+                            throw new Error('No se puede convertir este pago: la venta no tiene una tasa BCV válida.');
+                        }
+                        usdAmountCentavos += amount / paymentRate;
+                    } else if (payment.moneda === 'USD') {
+                        usdAmountCentavos += amount;
+                    } else {
+                        throw new Error('No se puede editar: la venta contiene una moneda de pago desconocida.');
+                    }
+                }
+
+                const targetCurrency = PAYMENT_METHOD_CURRENCIES[value];
+                if (targetCurrency === 'BS' && rate <= 0) {
+                    throw new Error('No se puede convertir a bolívares: la venta no tiene una tasa BCV válida.');
+                }
+                const roundedUsdAmount = Math.round(usdAmountCentavos);
+                const targetAmount = targetCurrency === 'BS'
+                    ? convertUsdCentavosToBsCentavos(roundedUsdAmount, rate)
+                    : roundedUsdAmount;
+                const previousPayments = getPaymentMethodSnapshot(payments);
+
+                await db.payments.update(payments[0].id, {
+                    tipo_pago: value,
+                    moneda: targetCurrency,
+                    monto_centavos: targetAmount,
+                    tasa_cambio: rate,
+                    referencia: null,
+                    updated_at: now,
+                });
+                if (payments.length > 1) {
+                    await db.payments.bulkDelete(payments.slice(1).map(payment => payment.id));
+                }
+
+                return {
+                    field: 'payment_method',
+                    before: previousPayments,
+                    after: [{
+                        id: payments[0].id,
+                        tipo_pago: value,
+                        moneda: targetCurrency,
+                        monto_centavos: targetAmount,
+                        tasa_cambio: rate,
+                        referencia: null,
+                    }],
+                };
+            },
+        };
+
+        const unknownField = entries.find(([field]) => !saleEditHandlers[field]);
+        if (unknownField) {
+            throw new Error(`No está permitido editar el campo "${unknownField[0]}".`);
+        }
+
+        await db.transaction('rw', db.sales, db.payments, db.saleEdits, async () => {
+            const sale = await db.sales.get(numericId);
+            if (!sale) throw new Error('Venta no encontrada.');
+            if (sale.estado !== 'completada') {
+                throw new Error('Solo se pueden editar ventas completadas.');
+            }
+
+            const payments = await db.payments.where('venta_id').equals(numericId).toArray();
+            const now = new Date().toISOString();
+            const auditChanges = [];
+
+            for (const [field, value] of entries) {
+                const result = await saleEditHandlers[field]({ sale, payments, value, now });
+                if (result) auditChanges.push(result);
+            }
+
+            if (auditChanges.length > 0) {
+                await db.saleEdits.add({
+                    venta_id: numericId,
+                    edited_at: now,
+                    changes: auditChanges,
+                });
+            }
+        });
+
+        return this.getSaleById(numericId);
     },
 
     /**
